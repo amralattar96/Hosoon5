@@ -74,6 +74,7 @@ class HusunRepository(
      */
     suspend fun createProfile(profile: ProfileEntity, priorPages: Set<Int>, basePages: Set<Int>, times: List<TaskTimeEntity>): Long {
         val id = db.profiles().insert(profile)
+        prefs.activeProfile = id
         val day = profile.startDate
         val rows = ArrayList<MemorizedPageEntity>()
         basePages.forEach { rows += MemorizedPageEntity(id, it, -1, Rating.MASTERED, day, Source.BASE) }
@@ -82,7 +83,6 @@ class HusunRepository(
         }
         db.memorized().upsertAll(rows)
         db.taskTimes().upsertAll(times.map { it.copy(profileId = id) })
-        prefs.activeProfile = id
         checkBadges(id, silent = true)
         return id
     }

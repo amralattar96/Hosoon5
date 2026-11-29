@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -204,7 +205,7 @@ fun OnboardingScreen(onDone: () -> Unit, onCancel: (() -> Unit)?) {
         }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             if (step > 0) OutlinedButton(onClick = { step-- }) { Text("السابق") }
-            else if (onCancel != null) TextButton(onClick = onCancel) { Text("إلغاء") } else Box(Modifier)
+            else if (onCancel != null) TextButton(onClick = onCancel) { Text("إلغاء") } else Spacer(Modifier)
             Button(
                 enabled = !saving && when (step) { 0 -> name.isNotBlank(); 1 -> (startPageText.toIntOrNull() ?: 0) in 1..604; else -> true },
                 onClick = {

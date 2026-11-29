@@ -147,7 +147,7 @@ fun SettingsScreen(nav: NavHostController) {
     val p = LocalProfile.current
     val q = LocalQuran.current
     val launch = rememberLaunch()
-    val tick by c.prefs.changes.collectAsState()
+    c.prefs.changes.collectAsState().value // recompose when device settings change
     var name by remember(p.id) { mutableStateOf(p.name) }
     var addJuz by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
@@ -196,7 +196,6 @@ fun SettingsScreen(nav: NavHostController) {
                 )
                 VSpace(8.dp)
                 Text("التذكير الثاني اللطيف بعد: ${if (p.followUpMinutes == 0) "متوقف" else "${ar(p.followUpMinutes)} دقيقة"}", fontWeight = FontWeight.Bold)
-                Slider(p.followUpMinutes.toFloat(), { }, onValueChangeFinished = {}, valueRange = 0f..120f, steps = 7, enabled = false, modifier = Modifier.height(0.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(0, 20, 30, 45, 60, 90).forEach { m -> FilterChip(p.followUpMinutes == m, { save(p.copy(followUpMinutes = m)) }, label = { Text(if (m == 0) "بدون" else ar(m)) }) }
                 }
@@ -217,7 +216,6 @@ fun SettingsScreen(nav: NavHostController) {
                     FilterChip(c.prefs.mushafEdition == 1, { if (c.prefs.mushafEdition != 1) editionConfirm = 1 }, label = { Text("طبعة ١٤٠٥هـ") })
                 }
                 Text("الطبعتان ٦٠٤ صفحات وتختلفان في بداية ١٩ صفحة في الأجزاء الأخيرة. اختر الطبعة التي تحفظ منها.", fontSize = 12.sp)
-                tick.hashCode()
             }
             SectionCard {
                 Text("التنبيهات الدقيقة", style = MaterialTheme.typography.titleMedium)
@@ -534,7 +532,6 @@ fun DownloadsScreen(nav: NavHostController) {
             }
         }
     }
-    c.hashCode()
 }
 
 // ------------------------------------------------------------------ profiles
@@ -583,7 +580,7 @@ fun AccountScreen(nav: NavHostController) {
     val c = LocalContainer.current
     val context = LocalContext.current
     val launch = rememberLaunch()
-    val tick by c.prefs.changes.collectAsState()
+    c.prefs.changes.collectAsState().value // recompose when device settings change
     var message by remember { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<BackupFile?>(null) }
     var server by remember { mutableStateOf(c.prefs.serverUrl) }
@@ -664,7 +661,6 @@ fun AccountScreen(nav: NavHostController) {
                     TextButton(onClick = { c.prefs.token = ""; c.prefs.username = "" }) { Text("تسجيل الخروج") }
                 }
             }
-            tick.hashCode()
         }
     }
     pendingRestore?.let { file ->

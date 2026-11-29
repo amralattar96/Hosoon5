@@ -56,7 +56,10 @@ class OnboardingScreensTest {
         waitText("اليوم ١ من الخطة")
         shot("14_home_day1")
         val app: HusunApp = ApplicationProvider.getApplicationContext()
-        val tasks = runBlocking { app.container.repo.ensureDay(app.container.prefs.activeProfile) }
+        val tasks = runBlocking {
+            val pid = app.container.repo.activeProfile()!!.id
+            app.container.repo.ensureDay(pid)
+        }
         assertEquals("3:0", tasks.first { it.type == TaskType.NEW_MEMO.id }.units)
     }
 }

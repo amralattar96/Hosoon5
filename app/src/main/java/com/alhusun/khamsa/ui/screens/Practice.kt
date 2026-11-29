@@ -345,5 +345,4 @@ fun RecordingsScreen(nav: NavHostController, page: Int) {
             }
         }
     }
-    Box(Modifier)
 }

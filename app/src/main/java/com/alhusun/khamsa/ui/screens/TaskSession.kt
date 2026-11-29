@@ -143,7 +143,8 @@ fun TaskSessionScreen(nav: NavHostController, taskId: Long) {
                 }
                 when (type) {
                     TaskType.NIGHTLY_PREP -> {
-                        FilledTonalButton(onClick = { c.audio.play(ayahs, TaskType.NIGHTLY_PREP.let { com.alhusun.khamsa.audio.Reciters.DEFAULT }, "التحضير الليلي — ١٠ مرات", repeatAll = 10, speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
+                        FilledTonalButton(onClick = { // The book specifies Sheikh Al-Minshawi for nightly preparation.
+                            c.audio.play(ayahs, com.alhusun.khamsa.audio.Reciters.DEFAULT, "التحضير الليلي — ١٠ مرات", repeatAll = 10, speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
                             Icon(Icons.Filled.Repeat, null); Text("  استمع ١٠ مرات (المنشاوي)")
                         }
                     }
