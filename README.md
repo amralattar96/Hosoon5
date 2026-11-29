@@ -48,6 +48,11 @@ notifications, backup, projection) and UI walkthroughs that record screenshots t
 
 Release signing: set `HUSUN_KEYSTORE`, `HUSUN_KEYSTORE_PASSWORD`, `HUSUN_KEY_ALIAS`, `HUSUN_KEY_PASSWORD`.
 
+## Continuous integration
+
+`.github/workflows/android.yml` runs all tests, lint and builds the debug and release APKs on every push;
+the APKs and the UI screenshots are attached to each run as downloadable artifacts.
+
 ## Optional sync server
 
 `server/` — zero-dependency Node.js server for accounts, cloud backup and online halaqa leaderboards.
