@@ -57,6 +57,26 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
+/**
+ * Playlist of per-ayah audio files. The basmala (file 001001) is played before the first ayah of every
+ * surah except Al-Fatiha (where it is ayah 1) and At-Tawbah (which has none). Media ids are
+ * "sura:ayah:index" (ayah 0 = basmala) so the reader can highlight the ayah being recited.
+ */
+object Playlist {
+    data class Entry(val mediaId: String, val sura: Int, val ayah: Int, val fileSura: Int, val fileAyah: Int)
+
+    /** [repeatEach] repeats every ayah; [repeatAll] repeats the whole list (0 = loop, handled by the player). */
+    fun build(ayahs: List<AyahKey>, repeatEach: Int = 1, repeatAll: Int = 1): List<Entry> {
+        val once = ArrayList<Entry>()
+        var n = 0
+        for (k in ayahs) {
+            if (k.ayah == 1 && k.sura != 1 && k.sura != 9) once += Entry("${k.sura}:0:${n++}", k.sura, 0, 1, 1)
+            repeat(repeatEach.coerceAtLeast(1)) { once += Entry("${k.sura}:${k.ayah}:${n++}", k.sura, k.ayah, k.sura, k.ayah) }
+        }
+        return if (repeatAll <= 1) once else (1..repeatAll).flatMap { r -> once.map { it.copy(mediaId = it.mediaId + ":r$r") } }
+    }
+}
+
 data class AudioState(
     val current: AyahKey? = null,
     /** true while the basmala before a surah is playing */
@@ -121,13 +141,7 @@ class AudioController(private val context: Context) {
         if (ayahs.isEmpty()) return
         scope.launch {
             val c = controller()
-            val once = ArrayList<MediaItem>()
-            var n = 0
-            for (k in ayahs) {
-                if (k.ayah == 1 && k.sura != 1 && k.sura != 9) once += item("${k.sura}:0:${n++}", reciter, 1, 1, title)
-                repeat(repeatEach.coerceAtLeast(1)) { once += item("${k.sura}:${k.ayah}:${n++}", reciter, k.sura, k.ayah, title) }
-            }
-            val all = if (repeatAll <= 1) once else (1..repeatAll).flatMap { r -> once.map { it.buildUpon().setMediaId(it.mediaId + ":r$r").build() } }
+            val all = Playlist.build(ayahs, repeatEach, repeatAll).map { e -> item(e.mediaId, reciter, e.fileSura, e.fileAyah, title) }
             c.setMediaItems(all, startIndex.coerceIn(0, all.size - 1), 0L)
             c.repeatMode = if (repeatAll == 0) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
             c.setPlaybackSpeed(speed)
