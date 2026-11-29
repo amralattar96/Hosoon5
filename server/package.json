@@ -1,0 +1,10 @@
+{
+  "name": "alhusun-sync-server",
+  "version": "1.0.0",
+  "description": "Optional self-hosted sync server for the Al-Husun Al-Khamsa app (accounts, cloud backup, halaqa leaderboards).",
+  "main": "server.js",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js", "test": "node test.js" }
+}

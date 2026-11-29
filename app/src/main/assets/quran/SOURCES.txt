@@ -1,0 +1,8 @@
+Quran text: King Fahd Glorious Quran Printing Complex (KFGQPC) Hafs Uthmani script (text_qpc_hafs),
+  obtained from the Quran.com API v4, rendered with the KFGQPC Uthmanic Hafs font (res/font/uthmanic_hafs.ttf).
+Page/line layout: Madinah Mushaf, 604 pages x 15 lines.
+  layout_v2.tsv = current King Fahd Complex print (Quran.com "v2" layout)
+  layout_v1.tsv = 1405H print (Quran.com "v1" layout; page starts verified identical to Tanzil's Madani page data)
+Surah names / revelation type: Tanzil Quran metadata v1.0 (CC BY 3.0, tanzil.net).
+ayat.tsv columns: sura|ayah|page_v2|page_v1|juz|rub_el_hizb|text
+layout columns: page|line|kind|content  (W = words "sura:ayah:w1 w2 ...;...", H = surah header, B = basmala)

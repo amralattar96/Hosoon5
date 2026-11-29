@@ -1,0 +1,117 @@
+package com.alhusun.khamsa
+
+import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
+import com.alhusun.khamsa.audio.AudioController
+import com.alhusun.khamsa.data.AppDatabase
+import com.alhusun.khamsa.data.HusunRepository
+import com.alhusun.khamsa.notify.Notifications
+import com.alhusun.khamsa.notify.ReminderScheduler
+import com.alhusun.khamsa.quran.QuranData
+import com.alhusun.khamsa.work.MaintenanceWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+open class HusunApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        Notifications.createChannels(this)
+        MaintenanceWorker.schedule(this)
+        container.appScope.launch { container.scheduler.rescheduleAll() }
+    }
+}
+
+val Context.container: AppContainer get() = (applicationContext as HusunApp).container
+
+/** Device-wide settings. Per-student settings live in the profiles table. */
+class Prefs(context: Context) {
+    private val sp: SharedPreferences = context.getSharedPreferences("husun", Context.MODE_PRIVATE)
+    private val _changes = MutableStateFlow(0)
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+    private fun bump() { _changes.value++ }
+
+    var activeProfile: Long
+        get() = sp.getLong("activeProfile", 0L)
+        set(v) { sp.edit().putLong("activeProfile", v).apply(); bump() }
+    /** 0 follow system, 1 light, 2 dark (night mode) */
+    var theme: Int
+        get() = sp.getInt("theme", 0)
+        set(v) { sp.edit().putInt("theme", v).apply(); bump() }
+    /** 2 = current King Fahd Complex print, 1 = 1405H print */
+    var mushafEdition: Int
+        get() = sp.getInt("edition", 2)
+        set(v) { sp.edit().putInt("edition", v).apply(); bump() }
+    var textScale: Float
+        get() = sp.getFloat("textScale", 1f)
+        set(v) { sp.edit().putFloat("textScale", v).apply(); bump() }
+    /** Reading mode: false = exact Mushaf page (15 lines), true = flowing text with adjustable size */
+    var textMode: Boolean
+        get() = sp.getBoolean("textMode", false)
+        set(v) { sp.edit().putBoolean("textMode", v).apply(); bump() }
+    var playbackSpeed: Float
+        get() = sp.getFloat("speed", 1f)
+        set(v) { sp.edit().putFloat("speed", v).apply(); bump() }
+    var lastPage: Int
+        get() = sp.getInt("lastPage", 1)
+        set(v) { sp.edit().putInt("lastPage", v).apply() }
+    var serverUrl: String
+        get() = sp.getString("serverUrl", "") ?: ""
+        set(v) { sp.edit().putString("serverUrl", v.trim().trimEnd('/')).apply(); bump() }
+    var token: String
+        get() = sp.getString("token", "") ?: ""
+        set(v) { sp.edit().putString("token", v).apply(); bump() }
+    var username: String
+        get() = sp.getString("username", "") ?: ""
+        set(v) { sp.edit().putString("username", v).apply(); bump() }
+    var lastSync: Long
+        get() = sp.getLong("lastSync", 0)
+        set(v) { sp.edit().putLong("lastSync", v).apply(); bump() }
+    var autoSync: Boolean
+        get() = sp.getBoolean("autoSync", true)
+        set(v) { sp.edit().putBoolean("autoSync", v).apply(); bump() }
+}
+
+class AppContainer(val context: Context) {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val prefs = Prefs(context)
+    val db: AppDatabase by lazy { AppDatabase.build(context) }
+
+    private var quranEdition = -1
+    private var quranDeferred: Deferred<QuranData>? = null
+    private val _quranFlow = MutableStateFlow<QuranData?>(null)
+    /** The loaded Mushaf for the selected edition (null while loading). */
+    val quranFlow: StateFlow<QuranData?> = _quranFlow.asStateFlow()
+
+    @Synchronized
+    private fun quranAsync(): Deferred<QuranData> {
+        val ed = prefs.mushafEdition
+        if (quranDeferred == null || quranEdition != ed) {
+            quranEdition = ed
+            quranDeferred = appScope.async(Dispatchers.IO) {
+                val a = context.assets
+                QuranData.load(a.open("quran/suras.tsv"), a.open("quran/ayat.tsv"), a.open(if (ed == 1) "quran/layout_v1.tsv" else "quran/layout_v2.tsv"), ed)
+                    .also { _quranFlow.value = it }
+            }
+        }
+        return quranDeferred!!
+    }
+
+    suspend fun quran(): QuranData = quranAsync().await()
+    fun preloadQuran() { quranAsync() }
+
+    val repo: HusunRepository by lazy { HusunRepository(context, db, prefs) { quran() } }
+    val scheduler: ReminderScheduler by lazy { ReminderScheduler(context, db, repo) }
+    val audio: AudioController by lazy { AudioController(context) }
+}

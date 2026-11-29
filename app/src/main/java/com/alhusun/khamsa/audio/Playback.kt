@@ -1,0 +1,153 @@
+package com.alhusun.khamsa.audio
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionToken
+import com.alhusun.khamsa.MainActivity
+import com.alhusun.khamsa.quran.AyahKey
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.guava.await
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** Background playback (continues with the screen off, with media notification controls). */
+class PlaybackService : MediaSessionService() {
+    private var session: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val player = ExoPlayer.Builder(this)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        session = MediaSession.Builder(this, player).setSessionActivity(open).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val p = session?.player
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        session?.run { player.release(); release() }
+        session = null
+        super.onDestroy()
+    }
+}
+
+data class AudioState(
+    val current: AyahKey? = null,
+    /** true while the basmala before a surah is playing */
+    val basmala: Boolean = false,
+    val playing: Boolean = false,
+    val active: Boolean = false,
+    val title: String = "",
+    val speed: Float = 1f,
+    val index: Int = 0,
+    val count: Int = 0,
+    val error: String? = null,
+)
+
+/**
+ * Builds ayah playlists for the selected reciter and drives the PlaybackService through a
+ * MediaController. Files downloaded for offline use are preferred over streaming.
+ */
+class AudioController(private val context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val mutex = Mutex()
+    private var controller: MediaController? = null
+    private val _state = MutableStateFlow(AudioState())
+    val state: StateFlow<AudioState> = _state.asStateFlow()
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = refresh(player)
+        override fun onPlayerError(error: PlaybackException) {
+            _state.value = _state.value.copy(error = "تعذّر تشغيل التلاوة. تأكّد من الاتصال بالإنترنت أو نزّل التلاوة للاستماع دون اتصال.")
+        }
+    }
+
+    private fun refresh(p: Player) {
+        val id = p.currentMediaItem?.mediaId
+        val parts = id?.split(':')
+        val key = parts?.let { AyahKey(it[0].toInt(), it[1].toInt().coerceAtLeast(1)) }
+        _state.value = _state.value.copy(
+            current = key,
+            basmala = parts?.get(1) == "0",
+            playing = p.isPlaying,
+            active = p.mediaItemCount > 0 && p.playbackState != Player.STATE_IDLE && p.playbackState != Player.STATE_ENDED,
+            speed = p.playbackParameters.speed,
+            index = p.currentMediaItemIndex,
+            count = p.mediaItemCount,
+            error = if (p.isPlaying) null else _state.value.error,
+        )
+    }
+
+    private suspend fun controller(): MediaController = mutex.withLock {
+        controller?.let { if (it.isConnected) return@withLock it }
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val c = MediaController.Builder(context, token).buildAsync().await()
+        c.addListener(listener)
+        controller = c
+        c
+    }
+
+    /**
+     * Plays [ayahs] in order. [repeatEach] repeats every ayah; [repeatAll] repeats the whole list
+     * (0 = repeat until stopped). Used for: one ayah, a page, a page ×10 (nightly preparation), a hizb.
+     */
+    fun play(ayahs: List<AyahKey>, reciter: String, title: String, repeatEach: Int = 1, repeatAll: Int = 1, speed: Float = 1f, startIndex: Int = 0) {
+        if (ayahs.isEmpty()) return
+        scope.launch {
+            val c = controller()
+            val once = ArrayList<MediaItem>()
+            var n = 0
+            for (k in ayahs) {
+                if (k.ayah == 1 && k.sura != 1 && k.sura != 9) once += item("${k.sura}:0:${n++}", reciter, 1, 1, title)
+                repeat(repeatEach.coerceAtLeast(1)) { once += item("${k.sura}:${k.ayah}:${n++}", reciter, k.sura, k.ayah, title) }
+            }
+            val all = if (repeatAll <= 1) once else (1..repeatAll).flatMap { r -> once.map { it.buildUpon().setMediaId(it.mediaId + ":r$r").build() } }
+            c.setMediaItems(all, startIndex.coerceIn(0, all.size - 1), 0L)
+            c.repeatMode = if (repeatAll == 0) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+            c.setPlaybackSpeed(speed)
+            c.prepare()
+            c.play()
+            _state.value = _state.value.copy(title = title, error = null)
+        }
+    }
+
+    private fun item(id: String, reciter: String, s: Int, a: Int, title: String) = MediaItem.Builder()
+        .setMediaId(id)
+        .setUri(Reciters.uri(context, reciter, s, a))
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(Reciters.label(reciter)).build())
+        .build()
+
+    fun toggle() = scope.launch { controller().let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0, 0); it.play() } } }
+    fun pause() = scope.launch { controller?.pause() }
+    fun stop() = scope.launch { controller?.let { it.stop(); it.clearMediaItems() }; _state.value = AudioState() }
+    fun next() = scope.launch { controller?.seekToNextMediaItem() }
+    fun previous() = scope.launch { controller?.seekToPreviousMediaItem() }
+    fun setSpeed(speed: Float) = scope.launch { controller?.setPlaybackSpeed(speed); controller?.let { refresh(it) } }
+
+}

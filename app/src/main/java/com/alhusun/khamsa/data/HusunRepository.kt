@@ -1,0 +1,498 @@
+package com.alhusun.khamsa.data
+
+import android.content.Context
+import com.alhusun.khamsa.Prefs
+import com.alhusun.khamsa.domain.Badges
+import com.alhusun.khamsa.domain.BadgeDef
+import com.alhusun.khamsa.domain.Levels
+import com.alhusun.khamsa.domain.MemoState
+import com.alhusun.khamsa.domain.MemoUnit
+import com.alhusun.khamsa.domain.PageRange
+import com.alhusun.khamsa.domain.PlanConfig
+import com.alhusun.khamsa.domain.PlanEngine
+import com.alhusun.khamsa.domain.PlannedTask
+import com.alhusun.khamsa.domain.TaskType
+import com.alhusun.khamsa.domain.pageCount
+import com.alhusun.khamsa.domain.pages
+import com.alhusun.khamsa.quran.QuranData
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+
+data class DayStat(val date: LocalDate, val total: Int, val done: Int, val committed: Boolean)
+
+data class ProgressStats(
+    val memorizedPages: Int,
+    val completedJuz: List<Int>,
+    val percent: Double,
+    val streak: Int,
+    val bestStreak: Int,
+    val points: Int,
+    val reviewedPages: Int,
+    val committedDays: Int,
+    val weekPagesNew: Int,
+    val weekPagesReviewed: Int,
+    val weekCommitment: Int,
+    val monthPagesNew: Int,
+    val monthPagesReviewed: Int,
+    val monthCommitment: Int,
+    val expectedFinish: LocalDate?,
+    val weakCount: Int,
+    val correctTests: Int,
+    val totalTests: Int,
+)
+
+class HusunRepository(
+    private val context: Context,
+    val db: AppDatabase,
+    val prefs: Prefs,
+    val quran: suspend () -> QuranData,
+) {
+    private val planMutex = Mutex()
+
+    fun today(): LocalDate = LocalDate.now()
+
+    // ---------------------------------------------------------------- profiles
+
+    fun observeProfiles(): Flow<List<ProfileEntity>> = db.profiles().observeAll()
+    fun observeProfile(id: Long): Flow<ProfileEntity?> = db.profiles().observe(id)
+    suspend fun profile(id: Long) = db.profiles().get(id)
+
+    suspend fun activeProfile(): ProfileEntity? {
+        val id = prefs.activeProfile
+        return db.profiles().get(id) ?: db.profiles().all().firstOrNull()?.also { prefs.activeProfile = it.id }
+    }
+
+    /**
+     * Creates a student profile from onboarding answers.
+     * @param priorPages pages already memorized before starting (reviewed in the cycle)
+     * @param basePages pages known and kept outside the review cycle (Al-Fatiha and page 2 for a start at page 3)
+     */
+    suspend fun createProfile(profile: ProfileEntity, priorPages: Set<Int>, basePages: Set<Int>, times: List<TaskTimeEntity>): Long {
+        val id = db.profiles().insert(profile)
+        val day = profile.startDate
+        val rows = ArrayList<MemorizedPageEntity>()
+        basePages.forEach { rows += MemorizedPageEntity(id, it, -1, Rating.MASTERED, day, Source.BASE) }
+        priorPages.filter { it !in basePages }.sorted().forEachIndexed { i, p ->
+            rows += MemorizedPageEntity(id, p, i, Rating.NEEDS_REVIEW, day, Source.PRIOR)
+        }
+        db.memorized().upsertAll(rows)
+        db.taskTimes().upsertAll(times.map { it.copy(profileId = id) })
+        prefs.activeProfile = id
+        checkBadges(id, silent = true)
+        return id
+    }
+
+    suspend fun updateProfile(p: ProfileEntity, regenerateToday: Boolean = true) {
+        db.profiles().update(p)
+        if (regenerateToday) regenerateDay(p.id, today())
+    }
+
+    suspend fun deleteProfile(id: Long) {
+        db.recordings().all(id).forEach { File(recordingsDir(id), it.fileName).delete() }
+        db.profiles().delete(id)
+        db.memorized().deleteAll(id)
+        db.halaqa().circles(id).forEach { db.halaqa().deleteEntries(it.id); db.halaqa().deleteCircle(it.id) }
+        if (prefs.activeProfile == id) prefs.activeProfile = db.profiles().all().firstOrNull()?.id ?: 0
+    }
+
+    fun recordingsDir(pid: Long) = File(context.filesDir, "recordings/$pid").apply { mkdirs() }
+
+    // ---------------------------------------------------------------- state & plan
+
+    fun config(p: ProfileEntity) = PlanConfig(
+        halfPagesPerDay = p.halfPagesPerDay,
+        readingJuzPerDay = p.readingJuzPerDay,
+        firstTubeDay = DayOfWeek.of(p.firstTubeDay),
+    )
+
+    suspend fun memoState(p: ProfileEntity): MemoState {
+        val pages = db.memorized().all(p.id)
+        val order = pages.filter { it.source != Source.BASE }.sortedBy { it.seq }.map { it.page }
+        val memorized = pages.map { it.page }.toSet()
+        return MemoState(
+            reviewOrder = order,
+            remaining = PlanEngine.memorizationSequence(p.startPage, memorized),
+            firstHalfDone = p.firstHalfDone,
+            readingJuz = p.readingJuz,
+            listeningHizb = p.listeningHizb,
+            weakPages = pages.filter { it.rating == Rating.WEAK }.map { it.page },
+            farCursor = p.farCursor,
+        )
+    }
+
+    fun observeDay(pid: Long, date: LocalDate) = db.tasks().observeDay(pid, date.toEpochDay())
+
+    /**
+     * Makes sure the plan for [date] exists. Pending tasks from earlier days are rolled over: a missed
+     * far review is carried into this day; a missed new page / near review / reading / listening is
+     * naturally the same today (the plan is derived from real progress), and today's task is marked
+     * as carried over. Missed days therefore never lose memorized pages.
+     */
+    suspend fun ensureDay(pid: Long, date: LocalDate = today()): List<TaskEntity> = planMutex.withLock {
+        val existing = db.tasks().day(pid, date.toEpochDay())
+        if (existing.isNotEmpty()) return@withLock existing
+        val p = db.profiles().get(pid) ?: return@withLock emptyList()
+        if (date.toEpochDay() < p.startDate) return@withLock emptyList()
+        generate(p, date, rollOver = true)
+    }
+
+    private suspend fun generate(p: ProfileEntity, date: LocalDate, rollOver: Boolean, skipTypes: Set<Int> = emptySet()): List<TaskEntity> {
+        val q = quran()
+        val state = memoState(p)
+        val planned = PlanEngine.planFor(date, state, config(p), { q.juzPages(it) }, { q.hizbPages(it) })
+            .filter { it.type.id !in skipTypes }
+        val day = date.toEpochDay()
+        val out = ArrayList<TaskEntity>()
+        val pendingBefore = if (rollOver) db.tasks().pendingBefore(p.id, day) else emptyList()
+        val rolledFromByType = HashMap<Int, Long>()
+        val updates = ArrayList<TaskEntity>()
+        for (old in pendingBefore) {
+            val origin = if (old.rolledFrom != 0L) old.rolledFrom else old.date
+            if (old.type == TaskType.FAR_REVIEW.id) {
+                val sameAsToday = planned.any { it.type == TaskType.FAR_REVIEW && PageRange.encodeAll(it.ranges) == old.ranges }
+                if (!sameAsToday) {
+                    out += old.copy(id = 0, date = day, status = TaskStatus.PENDING, rolledFrom = origin, sortOrder = sortKey(TaskType.FAR_REVIEW) - 1)
+                }
+                updates += old.copy(status = TaskStatus.ROLLED)
+            } else {
+                updates += old.copy(status = if (planned.any { it.type.id == old.type }) TaskStatus.ROLLED else TaskStatus.MISSED)
+                if (old.type != TaskType.WEEKLY_PREP.id && old.type != TaskType.NIGHTLY_PREP.id && old.type != TaskType.PRE_PREP.id) {
+                    rolledFromByType[old.type] = minOf(rolledFromByType[old.type] ?: Long.MAX_VALUE, origin)
+                }
+            }
+        }
+        if (updates.isNotEmpty()) db.tasks().updateAll(updates)
+        for (t in planned) out += t.toEntity(p.id, day, rolledFromByType[t.type.id] ?: 0L)
+        val ids = db.tasks().insertAll(out)
+        return out.mapIndexed { i, t -> t.copy(id = ids[i]) }.sortedBy { it.sortOrder }
+    }
+
+    private fun sortKey(t: TaskType) = t.fortress * 10 + t.id
+
+    private fun PlannedTask.toEntity(pid: Long, day: Long, rolledFrom: Long) = TaskEntity(
+        profileId = pid, date = day, type = type.id, ranges = PageRange.encodeAll(ranges), units = MemoUnit.encodeAll(units),
+        minutes = minutes, pageCount = pageCount, extra = extra, extra2 = extra2, rolledFrom = rolledFrom, sortOrder = sortKey(type),
+    )
+
+    /** Recomputes the pending tasks of a day (after a pace or settings change). Completed tasks are kept. */
+    suspend fun regenerateDay(pid: Long, date: LocalDate) = planMutex.withLock {
+        val p = db.profiles().get(pid) ?: return@withLock
+        val existing = db.tasks().day(pid, date.toEpochDay())
+        if (existing.isEmpty()) return@withLock
+        val doneTypes = existing.filter { it.status == TaskStatus.DONE }.map { it.type }.toSet()
+        val rolled = existing.filter { it.status == TaskStatus.PENDING && it.rolledFrom != 0L && it.type == TaskType.FAR_REVIEW.id }
+        db.tasks().deletePendingOfDay(pid, date.toEpochDay())
+        generate(p, date, rollOver = false, skipTypes = doneTypes)
+        if (rolled.isNotEmpty()) db.tasks().insertAll(rolled.map { it.copy(id = 0) })
+    }
+
+    // ---------------------------------------------------------------- completing tasks
+
+    /**
+     * Marks a task done and applies its effect. For new memorization, [rating] is the student's
+     * self-assessment (Rating.*). Returns badges awarded by this action.
+     */
+    suspend fun completeTask(taskId: Long, rating: Int = Rating.NEEDS_REVIEW): List<BadgeDef> = planMutex.withLock {
+        val t = db.tasks().get(taskId) ?: return@withLock emptyList()
+        if (t.status == TaskStatus.DONE) return@withLock emptyList()
+        val p = db.profiles().get(t.profileId) ?: return@withLock emptyList()
+        db.tasks().update(t.copy(status = TaskStatus.DONE, completedAt = System.currentTimeMillis()))
+        when (TaskType.of(t.type)) {
+            TaskType.NEW_MEMO -> applyNewMemo(p, t, rating)
+            TaskType.READING -> db.profiles().update(p.copy(readingJuz = ((p.readingJuz - 1 + maxOf(1, t.extra2)) % 30) + 1))
+            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = (p.listeningHizb % 60) + 1))
+            TaskType.FAR_REVIEW -> if (t.extra == PlanEngine.ROTATION) {
+                val s = memoState(p)
+                db.profiles().update(p.copy(farCursor = PlanEngine.advanceFarCursor(s, config(p)).farCursor))
+            }
+            TaskType.WEAK_REVIEW -> PageRange.decodeAll(t.ranges).pages().forEach { resolveWeakInternal(p.id, it, mastered = false) }
+            else -> {}
+        }
+        checkBadges(p.id)
+    }
+
+    private suspend fun applyNewMemo(p: ProfileEntity, t: TaskEntity, rating: Int) {
+        val units = MemoUnit.decodeAll(t.units)
+        var seq = db.memorized().maxSeq(p.id)
+        var firstHalf = p.firstHalfDone
+        for (u in units) {
+            if (u.half == 1) { firstHalf = true; continue }
+            firstHalf = false
+            val existing = db.memorized().get(p.id, u.page)
+            if (existing != null) continue
+            seq++
+            db.memorized().upsert(
+                MemorizedPageEntity(p.id, u.page, seq, rating, t.date, Source.NEW, weakSince = if (rating == Rating.WEAK) t.date else 0)
+            )
+        }
+        db.profiles().update(db.profiles().get(p.id)!!.copy(firstHalfDone = firstHalf))
+    }
+
+    /** Undo "Mark as done" for a task of today. */
+    suspend fun undoTask(taskId: Long) = planMutex.withLock {
+        val t = db.tasks().get(taskId) ?: return@withLock
+        if (t.status != TaskStatus.DONE) return@withLock
+        val p = db.profiles().get(t.profileId) ?: return@withLock
+        when (TaskType.of(t.type)) {
+            TaskType.NEW_MEMO -> {
+                val units = MemoUnit.decodeAll(t.units)
+                for (u in units) if (u.half != 1) {
+                    val m = db.memorized().get(p.id, u.page)
+                    if (m != null && m.source == Source.NEW && m.memorizedOn == t.date) db.memorized().deletePage(p.id, u.page)
+                }
+                val first = units.firstOrNull()
+                db.profiles().update(p.copy(firstHalfDone = first?.half == 2))
+            }
+            TaskType.READING -> db.profiles().update(p.copy(readingJuz = Math.floorMod(p.readingJuz - 1 - maxOf(1, t.extra2), 30) + 1))
+            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = Math.floorMod(p.listeningHizb - 2, 60) + 1))
+            else -> {}
+        }
+        db.tasks().update(t.copy(status = TaskStatus.PENDING, completedAt = 0))
+    }
+
+    // ---------------------------------------------------------------- pages, ratings and weak list
+
+    fun observeMemorized(pid: Long) = db.memorized().observeAll(pid)
+    fun observeWeak(pid: Long) = db.memorized().observeWeak(pid)
+
+    suspend fun setRating(pid: Long, page: Int, rating: Int) {
+        val m = db.memorized().get(pid, page) ?: return
+        db.memorized().upsert(m.copy(rating = rating, weakSince = if (rating == Rating.WEAK) today().toEpochDay() else 0))
+        refreshWeakTask(pid)
+    }
+
+    /** Completing the review of a weak page removes it from the weak list. */
+    suspend fun resolveWeak(pid: Long, page: Int, mastered: Boolean) {
+        resolveWeakInternal(pid, page, mastered)
+        refreshWeakTask(pid)
+    }
+
+    private suspend fun resolveWeakInternal(pid: Long, page: Int, mastered: Boolean) {
+        val m = db.memorized().get(pid, page) ?: return
+        if (m.rating != Rating.WEAK) return
+        db.memorized().upsert(m.copy(rating = if (mastered) Rating.MASTERED else Rating.NEEDS_REVIEW, weakSince = 0, weakReviews = m.weakReviews + 1))
+    }
+
+    /** Keeps today's weak-pages task in line with the weak list. */
+    private suspend fun refreshWeakTask(pid: Long) = planMutex.withLock {
+        val day = today().toEpochDay()
+        val tasks = db.tasks().day(pid, day)
+        if (tasks.isEmpty()) return@withLock
+        val weak = db.memorized().all(pid).filter { it.rating == Rating.WEAK }.map { it.page }.sorted()
+        val existing = tasks.firstOrNull { it.type == TaskType.WEAK_REVIEW.id && it.status == TaskStatus.PENDING }
+        val doneToday = tasks.any { it.type == TaskType.WEAK_REVIEW.id && it.status == TaskStatus.DONE }
+        if (weak.isEmpty()) {
+            existing?.let { db.tasks().update(it.copy(status = TaskStatus.DONE, completedAt = System.currentTimeMillis())) }
+        } else if (existing != null) {
+            db.tasks().update(existing.copy(ranges = PageRange.encodeAll(PageRange.compress(weak)), pageCount = weak.size, minutes = 2 * weak.size))
+        } else if (!doneToday) {
+            db.tasks().insertAll(listOf(TaskEntity(profileId = pid, date = day, type = TaskType.WEAK_REVIEW.id,
+                ranges = PageRange.encodeAll(PageRange.compress(weak)), minutes = 2 * weak.size, pageCount = weak.size, sortOrder = sortKey(TaskType.WEAK_REVIEW))))
+        }
+    }
+
+    /** Manually marks pages as memorized (e.g. pages memorized outside the plan). */
+    suspend fun addPriorPages(pid: Long, pages: Collection<Int>) {
+        var seq = db.memorized().maxSeq(pid)
+        val day = today().toEpochDay()
+        for (pg in pages.sorted()) {
+            if (db.memorized().get(pid, pg) != null) continue
+            seq++
+            db.memorized().upsert(MemorizedPageEntity(pid, pg, seq, Rating.NEEDS_REVIEW, day, Source.PRIOR))
+        }
+        regenerateDay(pid, today())
+        checkBadges(pid)
+    }
+
+    // ---------------------------------------------------------------- badges
+
+    fun observeBadges(pid: Long) = db.badges().observe(pid)
+
+    suspend fun completedJuz(pid: Long): List<Int> {
+        val q = quran()
+        val memorized = db.memorized().all(pid).map { it.page }.toSet()
+        return (1..30).filter { j -> q.juzPages(j).all { it in memorized } }
+    }
+
+    /** Awards any badge whose condition is met. Returns the newly awarded badges (for the congratulation screen). */
+    suspend fun checkBadges(pid: Long, silent: Boolean = false): List<BadgeDef> {
+        val juz = completedJuz(pid)
+        val ids = ArrayList<String>()
+        juz.forEach { ids += "juz_$it" }
+        if (juz.size >= 5) ids += "m5"
+        if (juz.size >= 15) ids += "m15"
+        if (juz.size >= 30) ids += "m30"
+        val streak = streaks(pid).first
+        if (streak >= 7) ids += "s7"
+        if (streak >= 40) ids += "s40"
+        val now = System.currentTimeMillis()
+        val awarded = ArrayList<BadgeDef>()
+        for (id in ids) {
+            if (db.badges().insert(BadgeEntity(pid, id, now, seen = silent)) != -1L) Badges.byId(id)?.let { awarded += it }
+        }
+        return awarded
+    }
+
+    suspend fun markBadgeSeen(pid: Long, id: String) = db.badges().markSeen(pid, id)
+
+    // ---------------------------------------------------------------- statistics
+
+    /** Per-day completion for the heatmap. Days of the plan with no tasks generated count as missed. */
+    suspend fun dayStats(pid: Long, from: LocalDate, to: LocalDate): List<DayStat> {
+        val p = db.profiles().get(pid) ?: return emptyList()
+        val tasks = db.tasks().range(pid, from.toEpochDay(), to.toEpochDay()).groupBy { it.date }
+        val out = ArrayList<DayStat>()
+        var d = from
+        while (!d.isAfter(to)) {
+            val list = tasks[d.toEpochDay()].orEmpty()
+            if (d.toEpochDay() >= p.startDate) out += DayStat(d, list.size, list.count { it.status == TaskStatus.DONE }, committed(list))
+            d = d.plusDays(1)
+        }
+        return out
+    }
+
+    /** A day counts toward the streak when the new page was memorized (or, on days without one, most tasks were done). */
+    private fun committed(list: List<TaskEntity>): Boolean {
+        if (list.isEmpty()) return false
+        val memo = list.filter { it.type == TaskType.NEW_MEMO.id }
+        if (memo.isNotEmpty()) return memo.any { it.status == TaskStatus.DONE }
+        return list.count { it.status == TaskStatus.DONE } * 10 >= list.size * 6
+    }
+
+    /** (current streak, best streak, committed days total) */
+    suspend fun streaks(pid: Long): Triple<Int, Int, Int> {
+        val p = db.profiles().get(pid) ?: return Triple(0, 0, 0)
+        val byDay = db.tasks().all(pid).groupBy { it.date }
+        val today = today().toEpochDay()
+        var best = 0
+        var run = 0
+        var total = 0
+        for (d in p.startDate..today) {
+            if (committed(byDay[d].orEmpty())) { run++; total++; best = maxOf(best, run) } else if (d != today) run = 0
+        }
+        // Today not yet committed does not break the streak.
+        return Triple(run, best, total)
+    }
+
+    suspend fun stats(pid: Long): ProgressStats {
+        val p = db.profiles().get(pid)!!
+        val pages = db.memorized().all(pid)
+        val juz = completedJuz(pid)
+        val tasks = db.tasks().all(pid)
+        val done = tasks.filter { it.status == TaskStatus.DONE }
+        val reviewTypes = setOf(TaskType.NEAR_REVIEW.id, TaskType.FAR_REVIEW.id, TaskType.WEAK_REVIEW.id)
+        val reviewed = done.filter { it.type in reviewTypes }.sumOf { it.pageCount }
+        val (streak, best, committedDays) = streaks(pid)
+        val tests = db.tests().all(pid)
+        val today = today()
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.of(p.firstTubeDay))).toEpochDay()
+        val monthStart = today.withDayOfMonth(1).toEpochDay()
+        fun window(from: Long): Triple<Int, Int, Int> {
+            val w = tasks.filter { it.date in from..today.toEpochDay() }
+            val wDone = w.filter { it.status == TaskStatus.DONE }
+            val newPages = pages.count { it.source == Source.NEW && it.memorizedOn >= from }
+            val rev = wDone.filter { it.type in reviewTypes }.sumOf { it.pageCount }
+            val commit = if (w.isEmpty()) 0 else wDone.size * 100 / w.size
+            return Triple(newPages, rev, commit)
+        }
+        val (wn, wr, wc) = window(weekStart)
+        val (mn, mr, mc) = window(monthStart)
+        val newPages = pages.count { it.source == Source.NEW }
+        val prior = pages.count { it.source != Source.NEW }
+        val proj = projection(p)
+        return ProgressStats(
+            memorizedPages = pages.size,
+            completedJuz = juz,
+            percent = pages.size * 100.0 / QuranData.PAGES,
+            streak = streak, bestStreak = best,
+            points = Levels.points(newPages, prior, reviewed, committedDays, tests.count { it.correct }),
+            reviewedPages = reviewed,
+            committedDays = committedDays,
+            weekPagesNew = wn, weekPagesReviewed = wr, weekCommitment = wc,
+            monthPagesNew = mn, monthPagesReviewed = mr, monthCommitment = mc,
+            expectedFinish = PlanEngine.expectedCompletion(proj.days),
+            weakCount = pages.count { it.rating == Rating.WEAK },
+            correctTests = tests.count { it.correct }, totalTests = tests.size,
+        )
+    }
+
+    /** Pages memorized with the plan per week, for the last [weeks] weeks (oldest first). */
+    suspend fun weeklyNewPages(pid: Long, weeks: Int = 8): List<Pair<LocalDate, Int>> {
+        val p = db.profiles().get(pid) ?: return emptyList()
+        val pages = db.memorized().all(pid).filter { it.source == Source.NEW }
+        val start = today().with(TemporalAdjusters.previousOrSame(DayOfWeek.of(p.firstTubeDay)))
+        return (weeks - 1 downTo 0).map { i ->
+            val ws = start.minusWeeks(i.toLong())
+            ws to pages.count { it.memorizedOn in ws.toEpochDay()..ws.plusDays(6).toEpochDay() }
+        }
+    }
+
+    data class Projection(val days: List<PlanEngine.ProjectedDay>, val todayDone: Boolean)
+
+    /**
+     * The plan for every remaining day until the whole Quran is memorized, from today (or tomorrow
+     * when today's new page is already done). Recomputed from real progress, so missed days and pace
+     * changes are reflected automatically.
+     */
+    suspend fun projection(p: ProfileEntity): Projection {
+        val q = quran()
+        val today = today()
+        val todayTasks = db.tasks().day(p.id, today.toEpochDay())
+        val memoDone = todayTasks.any { it.type == TaskType.NEW_MEMO.id && it.status == TaskStatus.DONE }
+        val start = maxOf(if (memoDone) today.plusDays(1) else today, LocalDate.ofEpochDay(p.startDate))
+        val firstDay = (start.toEpochDay() - p.startDate + 1).toInt()
+        val days = PlanEngine.project(start, memoState(p), config(p), { q.juzPages(it) }, { q.hizbPages(it) }, firstDayNumber = firstDay)
+        return Projection(days, memoDone)
+    }
+
+    // ---------------------------------------------------------------- tests & recordings
+
+    suspend fun recordTest(pid: Long, sura: Int, ayah: Int, page: Int, correct: Boolean) =
+        db.tests().insert(TestResultEntity(profileId = pid, date = today().toEpochDay(), sura = sura, ayah = ayah, page = page, correct = correct))
+
+    fun observeTests(pid: Long) = db.tests().observe(pid)
+    fun observeRecordings(pid: Long) = db.recordings().observe(pid)
+
+    suspend fun addRecording(r: RecordingEntity) = db.recordings().insert(r)
+    suspend fun deleteRecording(r: RecordingEntity) {
+        File(recordingsDir(r.profileId), r.fileName).delete()
+        db.recordings().delete(r)
+    }
+
+    // ---------------------------------------------------------------- weekly summary (reports, halaqa)
+
+    data class WeekSummary(
+        val weekStart: LocalDate, val commitment: Int, val pagesMemorized: Int, val pagesReviewed: Int,
+        val streak: Int, val tasksDone: Int, val tasksTotal: Int, val totalMemorized: Int, val completedJuz: Int,
+    )
+
+    suspend fun weekSummary(pid: Long, anyDayOfWeek: LocalDate = today()): WeekSummary {
+        val p = db.profiles().get(pid)!!
+        val ws = anyDayOfWeek.with(TemporalAdjusters.previousOrSame(DayOfWeek.of(p.firstTubeDay)))
+        val we = minOf(ws.plusDays(6), today())
+        val tasks = db.tasks().range(pid, ws.toEpochDay(), we.toEpochDay())
+        val done = tasks.filter { it.status == TaskStatus.DONE }
+        val pages = db.memorized().all(pid)
+        val reviewTypes = setOf(TaskType.NEAR_REVIEW.id, TaskType.FAR_REVIEW.id, TaskType.WEAK_REVIEW.id)
+        return WeekSummary(
+            weekStart = ws,
+            commitment = if (tasks.isEmpty()) 0 else done.size * 100 / tasks.size,
+            pagesMemorized = pages.count { it.source == Source.NEW && it.memorizedOn in ws.toEpochDay()..we.toEpochDay() },
+            pagesReviewed = done.filter { it.type in reviewTypes }.sumOf { it.pageCount },
+            streak = streaks(pid).first,
+            tasksDone = done.size, tasksTotal = tasks.size,
+            totalMemorized = pages.size,
+            completedJuz = completedJuz(pid).size,
+        )
+    }
+
+    fun weekStartFor(p: ProfileEntity, date: LocalDate = today()): LocalDate =
+        date.with(TemporalAdjusters.previousOrSame(DayOfWeek.of(p.firstTubeDay)))
+
+    suspend fun pageCountOf(ranges: String) = PageRange.decodeAll(ranges).pageCount()
+}

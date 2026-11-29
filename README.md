@@ -1,0 +1,63 @@
+# الحصون الخمسة — Al-Husun Al-Khamsa
+
+Android app (Kotlin, Jetpack Compose, Room) for memorizing the Holy Quran with the **Five Fortresses** method
+from the book «الحصون الخمسة لحفظ القرآن الكريم» by Dr. Saeed Abu Al-Ala Ahmed Hamza. Arabic, RTL,
+offline-first, no ads, no tracking.
+
+## Status
+
+Work in progress. The plan engine, database, notifications, Mushaf reader, audio, badges, progress, halaqa,
+backup and sync code are implemented and covered by automated tests (see below). It has **not yet been run
+on a physical device or emulator** (only under Robolectric).
+
+## The method (as implemented in `domain/PlanEngine.kt`)
+
+| Fortress | Daily task |
+|---|---|
+| 1 | Read 2 juz (or 1) in hadr, ≤30 min; listen to ≥1 hizb of a murattal khatmah |
+| 2 | Weekly prep: next week's 7 pages once a day (~10 min) · Nightly prep: listen to tomorrow's page (Minshawi, 10× / 15 min) then repeat it 15 min · Pre-prep: repeat today's page 15 min |
+| 3 | Far review (tubes): pages beyond the 20 near pages; tube 1 on Saturday starting at ~5 pages, +7/week up to 40 (2 juz), then Sunday's tube, … until every weekday has 40 pages |
+| 4 | Near review: the (up to) 20 pages memorized right before today's page, in hadr |
+| 5 | New memorization: 1 page (pace 0.5 / 1 / 2) in 15 min, then self-rating (mastered / needs review / weak) |
+
+Memorization starts at Mushaf page 3 (pages 1–2 excluded, as in the book). The engine reproduces every worked
+example in the book (pages 5, 21, 27, 61, 62, 81 — see `PlanEngineTest`). After all seven weekday tubes are full
+(15 juz), the book gives no further rule; the app keeps 40 pages/day of far review by rotating through all far
+pages.
+
+## Quran data
+
+`app/src/main/assets/quran/` — KFGQPC Hafs Uthmani text with the exact 15-line page layout of the Madinah Mushaf
+(604 pages) for both the current King Fahd Complex print and the 1405H print (page starts verified against
+Tanzil). See `SOURCES.txt`. Audio: everyayah.com (default reciter Muhammad Siddiq Al-Minshawi, murattal).
+
+## Build & test
+
+Requires JDK 17+ and the Android SDK (platform 35).
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+Unit tests: plan engine vs. the book, Room/repository integration (badges, weak pages, rollover, alarms and
+notifications, backup, projection) and UI walkthroughs that record screenshots to `app/build/outputs/roborazzi`.
+
+Release signing: set `HUSUN_KEYSTORE`, `HUSUN_KEYSTORE_PASSWORD`, `HUSUN_KEY_ALIAS`, `HUSUN_KEY_PASSWORD`.
+
+## Optional sync server
+
+`server/` — zero-dependency Node.js server for accounts, cloud backup and online halaqa leaderboards.
+
+```bash
+node server/server.js
+```
+
+```bash
+node server/test.js
+```
+
+Run it behind HTTPS; the app only connects to `https://` servers.
