@@ -201,4 +201,91 @@ class AppIntegrationTest {
         assertEquals(2, c.db.memorized().all(b).size)
         assertFalse(a == b)
     }
+
+    private fun waitNotifications(nm: org.robolectric.shadows.ShadowNotificationManager, count: Int) {
+        var waited = 0
+        while (nm.allNotifications.size < count && waited < 100) { Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waited++ }
+    }
+
+    private fun reminder(pid: Long, type: TaskType, action: String, taskId: Long = 0) =
+        Intent(app, ReminderReceiver::class.java).apply {
+            this.action = action
+            putExtra(ReminderReceiver.EXTRA_PROFILE, pid)
+            putExtra(ReminderReceiver.EXTRA_TYPE, type.id)
+            putExtra(ReminderReceiver.EXTRA_TASK, taskId)
+        }
+
+    @Test fun halfPagePaceTakesTwoDaysPerPage() = runBlocking {
+        val pid = newProfile(daysAgo = 5)
+        c.repo.updateProfile(c.repo.profile(pid)!!.copy(halfPagesPerDay = 1), regenerateToday = false)
+        val p = c.repo.profile(pid)!!
+        val d0 = c.repo.ensureDay(pid, LocalDate.ofEpochDay(p.startDate))
+        val m0 = d0.first { it.type == TaskType.NEW_MEMO.id }
+        assertEquals("3:1", m0.units)
+        c.repo.completeTask(m0.id)
+        assertTrue(c.repo.profile(pid)!!.firstHalfDone)
+        assertEquals(null, c.db.memorized().get(pid, 3))
+        val d1 = c.repo.ensureDay(pid, LocalDate.ofEpochDay(p.startDate + 1))
+        val m1 = d1.first { it.type == TaskType.NEW_MEMO.id }
+        assertEquals("3:2", m1.units)
+        c.repo.completeTask(m1.id)
+        assertNotNull(c.db.memorized().get(pid, 3))
+        assertFalse(c.repo.profile(pid)!!.firstHalfDone)
+        // Undo restores the half-page state.
+        c.repo.undoTask(m1.id)
+        assertEquals(null, c.db.memorized().get(pid, 3))
+        assertTrue(c.repo.profile(pid)!!.firstHalfDone)
+    }
+
+    @Test fun readingAndListeningPointersAdvanceOnlyWhenDone() = runBlocking {
+        val pid = newProfile(daysAgo = 3)
+        val p = c.repo.profile(pid)!!
+        val d0 = c.repo.ensureDay(pid, LocalDate.ofEpochDay(p.startDate))
+        c.repo.completeTask(d0.first { it.type == TaskType.READING.id }.id)
+        c.repo.completeTask(d0.first { it.type == TaskType.LISTENING.id }.id)
+        val d1 = c.repo.ensureDay(pid, LocalDate.ofEpochDay(p.startDate + 1))
+        assertEquals(3, d1.first { it.type == TaskType.READING.id }.extra) // juz 3–4 after 1–2
+        assertEquals(2, d1.first { it.type == TaskType.LISTENING.id }.extra)
+        // Day 1 skipped: day 2 repeats the same reading (rolled over).
+        val d2 = c.repo.ensureDay(pid, LocalDate.ofEpochDay(p.startDate + 2))
+        val r2 = d2.first { it.type == TaskType.READING.id }
+        assertEquals(3, r2.extra)
+        assertEquals(p.startDate + 1, r2.rolledFrom)
+    }
+
+    @Test fun notificationDoneActionAndGentleFollowUp() = runBlocking {
+        val pid = newProfile()
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val tasks = c.repo.ensureDay(pid)
+        val near = tasks.first { it.type == TaskType.READING.id }
+        val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
+        // Second, gentle reminder while still pending.
+        app.sendBroadcast(reminder(pid, TaskType.READING, ReminderReceiver.ACTION_FOLLOW_UP))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        waitNotifications(nm, 1)
+        assertTrue(nm.allNotifications.first().extras.getCharSequence("android.title").toString().startsWith("تذكير لطيف"))
+        // "Done" from the notification completes the task without opening the app.
+        app.sendBroadcast(reminder(pid, TaskType.READING, ReminderReceiver.ACTION_DONE, near.id))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        var waited = 0
+        while (c.db.tasks().get(near.id)!!.status != TaskStatus.DONE && waited < 100) { Thread.sleep(50); waited++ }
+        assertEquals(TaskStatus.DONE, c.db.tasks().get(near.id)!!.status)
+        // No reminder for a task that is already done.
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        app.sendBroadcast(reminder(pid, TaskType.READING, ReminderReceiver.ACTION_FOLLOW_UP))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        Thread.sleep(500); org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertTrue(nm.allNotifications.isEmpty())
+    }
+
+    @Test fun alarmsAreRearmedAfterReboot() = runBlocking {
+        newProfile()
+        val am = shadowOf(app.getSystemService(AlarmManager::class.java))
+        am.scheduledAlarms.toList().forEach { am.getNextScheduledAlarm() }
+        app.sendBroadcast(Intent(Intent.ACTION_BOOT_COMPLETED).setClass(app, com.alhusun.khamsa.notify.BootReceiver::class.java))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        var waited = 0
+        while (am.scheduledAlarms.size < TaskType.entries.size && waited < 100) { Thread.sleep(50); waited++ }
+        assertEquals(TaskType.entries.size, am.scheduledAlarms.size)
+    }
 }
