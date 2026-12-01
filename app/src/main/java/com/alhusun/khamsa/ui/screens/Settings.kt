@@ -178,14 +178,6 @@ fun SettingsScreen(nav: NavHostController) {
                     FilterChip(p.readingJuzPerDay == 1, { save(p.copy(readingJuzPerDay = 1)) }, label = { Text("جزء يوميًا (ختمة شهرية)") })
                 }
                 VSpace(8.dp)
-                Text("يوم الأنبوب الأول لمراجعة البعيد (والأسبوع يبدأ منه)", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.FRIDAY).forEach { d ->
-                        FilterChip(p.firstTubeDay == d.value, { save(p.copy(firstTubeDay = d.value)) }, label = { Text(WEEKDAYS_AR[d]!!) })
-                    }
-                }
-                Text("الكتاب يبدأ بالسبت ثم الأحد وهكذا.", fontSize = 12.sp)
-                VSpace(8.dp)
                 Text("القارئ", fontWeight = FontWeight.Bold)
                 var reciterMenu by remember { mutableStateOf(false) }
                 OutlinedButton(onClick = { reciterMenu = true }) { Text(Reciters.label(p.reciter)) }

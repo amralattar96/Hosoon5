@@ -90,6 +90,15 @@ class ScreensTest {
         shot("09_badges")
     }
 
+    @Test fun settingsHasNoFirstTubeDayOption() {
+        waitText("اليوم ")
+        tab("المزيد")
+        rule.onAllNodesWithText("الإعدادات").onFirst().performClick()
+        waitText("المظهر")
+        shot("19_settings")
+        org.junit.Assert.assertEquals(0, rule.onAllNodesWithText("الأنبوب الأول", substring = true).fetchSemanticsNodes().size)
+    }
+
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onNodeWithContentDescriptionSafe(desc: String) {
         val nodes = onAllNodes(androidx.compose.ui.test.hasContentDescription(desc)).fetchSemanticsNodes()
         if (nodes.isNotEmpty()) onAllNodes(androidx.compose.ui.test.hasContentDescription(desc)).onFirst().performClick()
