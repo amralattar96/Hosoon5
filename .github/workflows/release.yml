@@ -1,0 +1,64 @@
+name: Release
+
+# Push a tag like v1.1.0 (matching versionName in app/build.gradle.kts) to build the APK and
+# publish a GitHub Release with the notes of that version from app/src/main/assets/changelog.json.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v1.1.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the tag matches the app version
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          test "v$VERSION" = "$TAG" || { echo "Tag $TAG does not match versionName $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --console=plain
+
+      - name: Release notes from the in-app changelog
+        run: |
+          python3 - <<'PY'
+          import json, os
+          v = os.environ["VERSION"]
+          notes = next(n for n in json.load(open("app/src/main/assets/changelog.json")) if n["version"] == v)
+          with open("notes.md", "w") as f:
+              f.write(f"الإصدار {v} — {notes['date']}\n\n")
+              for c in notes["changes"]:
+                  f.write(f"- {c}\n")
+              f.write("\nللتثبيت: نزّل ملف APK أدناه على هاتف أندرويد ٨ أو أحدث.\n")
+          PY
+          cp app/build/outputs/apk/release/app-release.apk "AlHusunAlKhamsa-$VERSION.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" "AlHusunAlKhamsa-$VERSION.apk" --clobber || \
+          gh release create "$TAG" "AlHusunAlKhamsa-$VERSION.apk" --title "الحصون الخمسة $VERSION" --notes-file notes.md --target "$GITHUB_SHA"

@@ -67,6 +67,13 @@ Release signing: set `HUSUN_KEYSTORE`, `HUSUN_KEYSTORE_PASSWORD`, `HUSUN_KEY_ALI
 `.github/workflows/android.yml` runs all tests, lint and builds the debug and release APKs on every push;
 the APKs and the UI screenshots are attached to each run as downloadable artifacts.
 
+## Releasing an update
+
+1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` and add the version's notes at the top of
+   `app/src/main/assets/changelog.json`.
+2. Push a tag `v<versionName>` (e.g. `v1.1.0`). `.github/workflows/release.yml` runs the tests, builds the APK and
+   publishes a GitHub Release with the notes; the app's «التحديثات» page lists it.
+
 ## Optional sync server
 
 `server/` — zero-dependency Node.js server for accounts, cloud backup and online halaqa leaderboards.
