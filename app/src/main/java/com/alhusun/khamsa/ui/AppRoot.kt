@@ -203,6 +203,7 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("reciter/{kind}/{id}") {
                 com.alhusun.khamsa.ui.screens.ReciterDetailScreen(nav, it.arguments?.getString("kind") ?: "ayah", it.arguments?.getString("id") ?: "")
             }
+            composable("focus") { com.alhusun.khamsa.ui.screens.FocusScreen(nav) }
             composable("fortress_alarms") { com.alhusun.khamsa.ui.screens.FortressAlarmsScreen(nav) }
             composable("updates") { com.alhusun.khamsa.ui.screens.UpdatesScreen(nav) }
             composable("portions") { com.alhusun.khamsa.ui.screens.PortionsScreen(nav) }

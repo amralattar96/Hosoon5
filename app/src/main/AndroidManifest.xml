@@ -19,6 +19,19 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Focus mode: list launchable apps and find the phone's launcher, dialer, SMS, clock and settings. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent><action android:name="android.intent.action.DIAL" /></intent>
+        <intent><action android:name="android.intent.action.SET_ALARM" /></intent>
+        <intent><action android:name="android.intent.action.SHOW_ALARMS" /></intent>
+        <intent><action android:name="android.settings.SETTINGS" /></intent>
     </queries>
 
     <application
@@ -63,6 +76,25 @@
             tools:node="merge" />
 
         <receiver android:name=".notify.ReminderReceiver" android:exported="false" />
+
+        <!-- Focus mode (وضع التركيز): app blocking during a memorization session. -->
+        <service
+            android:name=".focus.FocusService"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/focus_service" />
+        </service>
+
+        <activity
+            android:name=".focus.BlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.alhusun.khamsa.focus"
+            android:theme="@style/Theme.Husun" />
 
         <receiver android:name=".notify.BootReceiver" android:exported="true">
             <intent-filter>

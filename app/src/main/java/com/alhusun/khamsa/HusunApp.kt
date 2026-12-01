@@ -93,6 +93,14 @@ class Prefs(context: Context) {
     var allowSystemSpeech: Boolean
         get() = sp.getBoolean("allowSystemSpeech", false)
         set(v) { sp.edit().putBoolean("allowSystemSpeech", v).apply(); bump() }
+    /** Focus mode: end of the running session (epoch ms), 0 when none. */
+    var focusEndAt: Long
+        get() = sp.getLong("focusEndAt", 0L)
+        set(v) { sp.edit().putLong("focusEndAt", v).apply(); bump() }
+    /** Extra apps the student allows during focus sessions. */
+    var focusAllowed: Set<String>
+        get() = sp.getStringSet("focusAllowed", emptySet()) ?: emptySet()
+        set(v) { sp.edit().putStringSet("focusAllowed", v.toSet()).apply(); bump() }
     var autoSync: Boolean
         get() = sp.getBoolean("autoSync", true)
         set(v) { sp.edit().putBoolean("autoSync", v).apply(); bump() }
