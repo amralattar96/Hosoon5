@@ -99,6 +99,9 @@ import com.alhusun.khamsa.ui.LocalProfile
 import com.alhusun.khamsa.ui.LocalQuran
 import com.alhusun.khamsa.ui.VSpace
 import com.alhusun.khamsa.ui.star
+import com.alhusun.khamsa.ui.ornateFrame
+import com.alhusun.khamsa.ui.rubElHizb
+import androidx.compose.ui.draw.drawBehind
 import kotlinx.coroutines.launch
 
 private const val MARKER_SCALE = 1.25f
@@ -311,7 +314,7 @@ fun MushafPage(
         }
         val lineHeight: Dp = with(density) { (fontSize.toPx() * 2.05f).toDp() }
         val centered = page <= 2
-        Column(Modifier.fillMaxWidth().border(1.dp, hc.gold.copy(alpha = 0.5f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+        Column(Modifier.fillMaxWidth().ornateFrame(hc.gold, radius = 6.dp, corners = false).padding(horizontal = 8.dp, vertical = 6.dp)) {
             lines.forEachIndexed { i, line ->
                 when (line) {
                     is MushafLine.SuraHeader -> SuraHeaderLine(q.sura(line.sura).name, lineHeight)
@@ -355,7 +358,13 @@ private fun SuraHeaderLine(name: String, height: Dp) {
     Box(
         Modifier.fillMaxWidth().height(height).padding(vertical = 2.dp)
             .border(1.5.dp, hc.gold, RoundedCornerShape(50))
-            .background(hc.gold.copy(alpha = 0.10f), RoundedCornerShape(50)),
+            .background(hc.gold.copy(alpha = 0.10f), RoundedCornerShape(50))
+            .drawBehind {
+                // Rub al-hizb medallions at both ends of the surah title band.
+                val r = size.height * 0.30f
+                rubElHizb(androidx.compose.ui.geometry.Offset(size.height * 0.55f, size.height / 2), r, hc.gold.copy(alpha = 0.8f), strokeWidth = 1.dp.toPx())
+                rubElHizb(androidx.compose.ui.geometry.Offset(size.width - size.height * 0.55f, size.height / 2), r, hc.gold.copy(alpha = 0.8f), strokeWidth = 1.dp.toPx())
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text("سُورَةُ $name", fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = hc.pageText)

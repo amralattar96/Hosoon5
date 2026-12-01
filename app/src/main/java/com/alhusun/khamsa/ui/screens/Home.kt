@@ -55,6 +55,7 @@ import com.alhusun.khamsa.share.Dates
 import com.alhusun.khamsa.ui.Amiri
 import com.alhusun.khamsa.ui.FortressBadge
 import com.alhusun.khamsa.ui.IslamicPattern
+import com.alhusun.khamsa.ui.ornateFrame
 import com.alhusun.khamsa.ui.LocalCelebrate
 import com.alhusun.khamsa.ui.LocalContainer
 import com.alhusun.khamsa.ui.LocalHusunColors
@@ -161,8 +162,9 @@ private fun Header(
         Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF14513F), Color(0xFF0E3B2E)))),
     ) {
-        IslamicPattern(Modifier.matchParentSize())
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.alhusun.khamsa.ui.LatticePattern(Modifier.matchParentSize(), color = Color.White.copy(alpha = 0.07f))
+        Box(Modifier.matchParentSize().padding(6.dp).ornateFrame(hc.gold.copy(alpha = 0.8f), radius = 20.dp))
+        Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { menu = true }) {
                     Text("السلام عليكم، $name", color = Color.White, fontFamily = Amiri, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -191,7 +193,8 @@ private fun Header(
 @Composable
 private fun FortressHeader(f: Int, list: List<TaskEntity>) {
     val hc = LocalHusunColors.current
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (f > 1) com.alhusun.khamsa.ui.OrnamentDivider(Modifier.padding(top = 10.dp))
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         FortressBadge(f, hc.fortress[f - 1])
         Text(FORTRESS_NAMES[f]!!.substringAfter(": "), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 10.dp).weight(1f))
         if (list.isNotEmpty()) {

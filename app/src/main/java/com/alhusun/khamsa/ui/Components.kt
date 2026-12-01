@@ -40,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -92,7 +94,7 @@ fun IslamicPattern(modifier: Modifier = Modifier, color: Color = Color.White.cop
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HusunTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
+fun HusunTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) = Column {
     CenterAlignedTopAppBar(
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         navigationIcon = {
@@ -101,12 +103,21 @@ fun HusunTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composabl
         actions = { actions() },
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
     )
+    GeometricBand(Modifier.padding(horizontal = 12.dp))
 }
 
 @Composable
 fun SectionCard(modifier: Modifier = Modifier, accent: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+    val gold = LocalHusunColors.current.gold
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().drawWithContent {
+            drawContent()
+            // Small rub al-hizb ornaments in the two top corners, away from the text.
+            val r = 3.5.dp.toPx()
+            val d = 9.dp.toPx()
+            rubElHizb(Offset(d, d), r, gold.copy(alpha = 0.40f))
+            rubElHizb(Offset(size.width - d, d), r, gold.copy(alpha = 0.40f))
+        },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -227,5 +238,97 @@ fun LabeledRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, fontWeight = FontWeight.Bold)
+    }
+}
+
+// ------------------------------------------------------------------ geometric ornaments (M7)
+
+/** Rub al-hizb ۞: two overlapping squares forming an eight-pointed star. */
+fun DrawScope.rubElHizb(center: Offset, r: Float, color: Color, strokeWidth: Float? = null) {
+    for (rot in listOf(0f, 45f)) rotate(rot, center) {
+        val half = r * 0.72f
+        if (strokeWidth == null) drawRect(color, Offset(center.x - half, center.y - half), Size(half * 2, half * 2))
+        else drawRect(color, Offset(center.x - half, center.y - half), Size(half * 2, half * 2), style = Stroke(strokeWidth))
+    }
+}
+
+/** A thin band of linked eight-pointed stars, used under screen titles. */
+@Composable
+fun GeometricBand(modifier: Modifier = Modifier, color: Color = LocalHusunColors.current.gold) {
+    Canvas(modifier.fillMaxWidth().height(14.dp)) {
+        val y = size.height / 2
+        val step = 26.dp.toPx()
+        drawLine(color.copy(alpha = 0.35f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+        val count = (size.width / step).toInt()
+        val start = (size.width - count * step) / 2 + step / 2
+        for (i in 0 until count) {
+            val c = Offset(start + i * step, y)
+            if (i % 2 == 0) rubElHizb(c, 5.dp.toPx(), color.copy(alpha = 0.7f))
+            else star(c, 3.dp.toPx(), 4, color.copy(alpha = 0.45f), 0.45f)
+        }
+    }
+}
+
+/** Ornamental divider: line — rub al-hizb — line. */
+@Composable
+fun OrnamentDivider(modifier: Modifier = Modifier, color: Color = LocalHusunColors.current.gold) {
+    Canvas(modifier.fillMaxWidth().height(18.dp)) {
+        val y = size.height / 2
+        val cx = size.width / 2
+        val r = 6.dp.toPx()
+        val sw = 1.dp.toPx()
+        drawLine(color.copy(alpha = 0.5f), Offset(size.width * 0.08f, y), Offset(cx - r * 1.8f, y), sw)
+        drawLine(color.copy(alpha = 0.5f), Offset(cx + r * 1.8f, y), Offset(size.width * 0.92f, y), sw)
+        rubElHizb(Offset(cx, y), r, color, strokeWidth = sw * 1.3f)
+        drawCircle(color, r * 0.28f, Offset(cx, y))
+        star(Offset(cx - r * 2.6f, y), r * 0.45f, 4, color.copy(alpha = 0.6f), 0.4f)
+        star(Offset(cx + r * 2.6f, y), r * 0.45f, 4, color.copy(alpha = 0.6f), 0.4f)
+    }
+}
+
+/** Interlaced octagon / eight-star lattice (girih style), drawn as thin lines for header backgrounds. */
+@Composable
+fun LatticePattern(modifier: Modifier = Modifier, color: Color = Color.White.copy(alpha = 0.10f), cell: Dp = 56.dp) {
+    Canvas(modifier) {
+        val c = cell.toPx()
+        val sw = 1.dp.toPx()
+        var y = 0f
+        while (y < size.height + c) {
+            var x = 0f
+            while (x < size.width + c) {
+                val center = Offset(x, y)
+                // Octagon
+                val oct = Path()
+                for (i in 0 until 8) {
+                    val a = PI / 8 + i * PI / 4
+                    val p = Offset(center.x + (c * 0.42f * cos(a)).toFloat(), center.y + (c * 0.42f * sin(a)).toFloat())
+                    if (i == 0) oct.moveTo(p.x, p.y) else oct.lineTo(p.x, p.y)
+                }
+                oct.close()
+                drawPath(oct, color, style = Stroke(sw))
+                rubElHizb(center, c * 0.26f, color, strokeWidth = sw)
+                // Small star at the cell corner joints
+                star(Offset(x + c / 2, y + c / 2), c * 0.09f, 4, color, 0.45f)
+                x += c
+            }
+            y += c
+        }
+    }
+}
+
+/** Double gold frame with small stars at the corners (for Mushaf pages and feature cards). */
+fun Modifier.ornateFrame(color: Color, radius: Dp = 10.dp, corners: Boolean = true): Modifier = this.drawBehind {
+    val sw = 1.dp.toPx()
+    val inset = 3.dp.toPx()
+    val rr = androidx.compose.ui.geometry.CornerRadius(radius.toPx(), radius.toPx())
+    drawRoundRect(color.copy(alpha = 0.75f), cornerRadius = rr, style = Stroke(sw * 1.4f))
+    drawRoundRect(color.copy(alpha = 0.35f), topLeft = Offset(inset, inset), size = Size(size.width - inset * 2, size.height - inset * 2),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius((radius.toPx() - inset).coerceAtLeast(0f)), style = Stroke(sw))
+    if (corners) {
+        val r = 5.dp.toPx()
+        val d = 9.dp.toPx()
+        for (p in listOf(Offset(d, d), Offset(size.width - d, d), Offset(d, size.height - d), Offset(size.width - d, size.height - d))) {
+            rubElHizb(p, r, color.copy(alpha = 0.55f))
+        }
     }
 }

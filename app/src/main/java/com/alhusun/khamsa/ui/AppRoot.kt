@@ -128,7 +128,7 @@ fun AppRoot(container: AppContainer, openTask: MutableLongState) {
 @Composable
 private fun Splash() {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-        IslamicPattern(Modifier.fillMaxSize())
+        LatticePattern(Modifier.fillMaxSize(), color = Color.White.copy(alpha = 0.08f))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("الحصون الخمسة", style = MaterialTheme.typography.displaySmall, color = Color.White)
             Text("لحفظ القرآن الكريم", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE8C872))

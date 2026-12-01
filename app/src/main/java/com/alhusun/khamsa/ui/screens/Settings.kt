@@ -7,6 +7,9 @@ import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import com.alhusun.khamsa.ui.ornateFrame
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -120,6 +123,7 @@ fun MoreScreen(nav: NavHostController) {
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("المزيد")
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            MoreBanner(p.name)
             MenuItem(Icons.Filled.Tune, "تعديل الأوراد") { nav.navigate("portions") }
             MenuItem(Icons.Filled.EmojiEvents, "الأوسمة والشهادات") { nav.navigate("badges") }
             MenuItem(Icons.Filled.Warning, "الصفحات الضعيفة") { nav.navigate("weak") }
@@ -127,7 +131,7 @@ fun MoreScreen(nav: NavHostController) {
             MenuItem(Icons.Filled.Mic, "تسجيلات تلاوتي") { nav.navigate("recordings") }
             MenuItem(Icons.Filled.Groups, "الحلقة") { nav.navigate("halaqa") }
             MenuItem(Icons.Filled.Share, "مشاركة تقرير أسبوعي مع المعلّم أو الوالدين") { launch { Sharing.shareText(context, Sharing.weeklyReport(c.repo, p.id)) } }
-            HorizontalDivider()
+            com.alhusun.khamsa.ui.OrnamentDivider(Modifier.padding(vertical = 4.dp))
             MenuItem(Icons.Filled.CenterFocusStrong, "وضع التركيز (قفل التطبيقات المشتّتة)") { nav.navigate("focus") }
             MenuItem(Icons.Filled.AlarmOn, "منبّهات الحصون") { nav.navigate("fortress_alarms") }
             MenuItem(Icons.Filled.Alarm, "مواعيد المهام والتنبيهات") { nav.navigate("times") }
@@ -136,6 +140,25 @@ fun MoreScreen(nav: NavHostController) {
             MenuItem(Icons.Filled.AccountCircle, "النسخ الاحتياطي والحساب والمزامنة") { nav.navigate("account") }
             MenuItem(Icons.Filled.NewReleases, "التحديثات", dot = com.alhusun.khamsa.data.Changelog.hasUnseen(c.releaseNotes, c.prefs.lastSeenRelease)) { nav.navigate("updates") }
             MenuItem(Icons.Filled.Settings, "الإعدادات") { nav.navigate("settings") }
+        }
+    }
+}
+
+/** Decorative banner at the top of "المزيد" (lattice background, framed). */
+@Composable
+private fun MoreBanner(name: String) {
+    val hc = com.alhusun.khamsa.ui.LocalHusunColors.current
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxWidth().padding(12.dp).height(92.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF14513F), androidx.compose.ui.graphics.Color(0xFF0E3B2E)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        com.alhusun.khamsa.ui.LatticePattern(Modifier.matchParentSize(), color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f), cell = 44.dp)
+        androidx.compose.foundation.layout.Box(Modifier.matchParentSize().padding(5.dp).ornateFrame(hc.gold, radius = 16.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("الحصون الخمسة", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White)
+            Text(name, color = androidx.compose.ui.graphics.Color(0xFFE8C872))
         }
     }
 }
