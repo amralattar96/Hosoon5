@@ -89,6 +89,9 @@ fun HomeScreen(nav: NavHostController) {
     val profiles by c.repo.observeProfiles().collectAsState(initial = emptyList())
     var rateTask by remember { mutableStateOf<TaskEntity?>(null) }
     val dayNo = today.toEpochDay() - p.startDate + 1
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var notifAllowed by remember { mutableStateOf(com.alhusun.khamsa.notify.Notifications.canPost(context)) }
+    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { notifAllowed = it }
 
     fun complete(t: TaskEntity) {
         if (t.type == TaskType.NEW_MEMO.id) rateTask = t
@@ -102,8 +105,16 @@ fun HomeScreen(nav: NavHostController) {
                 memorized = memorized.size, done = tasks.count { it.status == TaskStatus.DONE }, total = tasks.size,
                 minutes = tasks.filter { it.status != TaskStatus.DONE }.sumOf { it.minutes },
                 profiles = profiles.map { it.id to it.name }, onSwitch = { c.prefs.activeProfile = it },
-                onAddProfile = { nav.navigate("onboarding") },
+                onAddProfile = { nav.navigate("add_student") },
             )
+        }
+        if (!notifAllowed) item {
+            SectionCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), accent = LocalHusunColors.current.gold) {
+                Text("فعّل التنبيهات لتصلك تذكيرات المهام في وقتها حتى والتطبيق مغلق.")
+                Button(onClick = {
+                    if (android.os.Build.VERSION.SDK_INT >= 33) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }) { Text("تفعيل التنبيهات") }
+            }
         }
         if (memorized.size >= QuranData.PAGES) item {
             SectionCard(Modifier.padding(16.dp)) {

@@ -70,7 +70,7 @@ import com.alhusun.khamsa.ui.screens.HalaqaScreen
 import com.alhusun.khamsa.ui.screens.HomeScreen
 import com.alhusun.khamsa.ui.screens.MoreScreen
 import com.alhusun.khamsa.ui.screens.MushafScreen
-import com.alhusun.khamsa.ui.screens.OnboardingScreen
+import com.alhusun.khamsa.ui.screens.AddStudentScreen
 import com.alhusun.khamsa.ui.screens.PlanScreen
 import com.alhusun.khamsa.ui.screens.ProfilesScreen
 import com.alhusun.khamsa.ui.screens.ProgressScreen
@@ -102,8 +102,10 @@ fun AppRoot(container: AppContainer, openTask: MutableLongState) {
             val list = profiles
             when {
                 q == null || list == null -> Splash()
-                list.isEmpty() -> CompositionLocalProvider(LocalContainer provides container, LocalQuran provides q) {
-                    OnboardingScreen(onDone = {}, onCancel = null)
+                list.isEmpty() -> {
+                    // No intro: the first student is created silently with the default plan.
+                    LaunchedEffect(Unit) { container.repo.ensureDefaultProfile(); container.scheduler.rescheduleAll() }
+                    Splash()
                 }
                 else -> {
                     val active = list.firstOrNull { it.id == container.prefs.activeProfile } ?: list.first()
@@ -194,7 +196,7 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("downloads") { DownloadsScreen(nav) }
             composable("profiles") { ProfilesScreen(nav) }
             composable("account") { AccountScreen(nav) }
-            composable("onboarding") { OnboardingScreen(onDone = { nav.popBackStack("home", false) }, onCancel = { nav.popBackStack() }) }
+            composable("add_student") { AddStudentScreen(nav) }
         }
     }
 }

@@ -560,7 +560,7 @@ fun ProfilesScreen(nav: NavHostController) {
                 }
             }
         }
-        Button(onClick = { nav.navigate("onboarding") }, Modifier.fillMaxWidth().padding(16.dp)) { Text("إضافة طالب") }
+        Button(onClick = { nav.navigate("add_student") }, Modifier.fillMaxWidth().padding(16.dp)) { Text("إضافة طالب") }
     }
     delete?.let { pr ->
         AlertDialog(

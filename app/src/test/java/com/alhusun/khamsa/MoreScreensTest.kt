@@ -6,9 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alhusun.khamsa.data.ProfileEntity
@@ -25,42 +23,37 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/** A brand-new user goes through onboarding and lands on day 1 of the plan (page 3). */
+/** First launch: no intro or skip screens — the app opens straight to day 1 of the plan with the defaults. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = TestHusunApp::class, sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
-class OnboardingScreensTest {
+class FirstLaunchScreensTest {
     init {
         val app: HusunApp = ApplicationProvider.getApplicationContext()
         runBlocking { app.container.db.reset().all(); app.container.prefs.theme = 1 }
     }
 
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
-    private fun shot(name: String) { rule.waitForIdle(); com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png") }
+    private fun shot(name: String) { rule.waitForIdle(); rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png") }
     private fun waitText(t: String) = rule.waitUntil(30_000) { rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
-    private fun next() { rule.onAllNodesWithText("التالي").onFirst().performClick(); rule.waitForIdle() }
 
-    @Test fun onboardingCreatesDay1Plan() {
-        waitText("مرحبًا بك")
-        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("مريم")
-        shot("10_onboarding_name")
-        next()
-        shot("11_onboarding_level")
-        next()
-        shot("12_onboarding_pace")
-        next(); next()
-        shot("13_onboarding_times")
-        next()
-        rule.onAllNodesWithText("ابدأ على بركة الله").onFirst().performClick()
+    @Test fun opensDirectlyToHomeWithDefaults() {
         waitText("اليوم ١ من الخطة")
-        shot("14_home_day1")
-        val app: HusunApp = ApplicationProvider.getApplicationContext()
-        val tasks = runBlocking {
-            val pid = app.container.repo.activeProfile()!!.id
-            app.container.repo.ensureDay(pid)
+        shot("10_first_launch_home")
+        // No intro / wizard / skip texts anywhere.
+        for (t in listOf("مرحبًا بك", "التالي", "تخطي", "ابدأ على بركة الله")) {
+            assertEquals(t, 0, rule.onAllNodesWithText(t).fetchSemanticsNodes().size)
         }
+        val app: HusunApp = ApplicationProvider.getApplicationContext()
+        val (profile, tasks) = runBlocking {
+            val p = app.container.repo.activeProfile()!!
+            p to app.container.repo.ensureDay(p.id)
+        }
+        assertEquals(com.alhusun.khamsa.audio.Reciters.DEFAULT, profile.reciter)
+        assertEquals(2, app.container.prefs.mushafEdition)
         assertEquals("3:0", tasks.first { it.type == TaskType.NEW_MEMO.id }.units)
+        assertEquals(1, runBlocking { app.container.db.profiles().all().size })
     }
 }
 

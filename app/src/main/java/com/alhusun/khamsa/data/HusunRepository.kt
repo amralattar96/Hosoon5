@@ -68,7 +68,7 @@ class HusunRepository(
     }
 
     /**
-     * Creates a student profile from onboarding answers.
+     * Creates a student profile.
      * @param priorPages pages already memorized before starting (reviewed in the cycle)
      * @param basePages pages known and kept outside the review cycle (Al-Fatiha and page 2 for a start at page 3)
      */
@@ -86,6 +86,27 @@ class HusunRepository(
         checkBadges(id, silent = true)
         return id
     }
+
+    private val createMutex = Mutex()
+
+    /**
+     * First launch: creates the first student silently with the book's defaults (Madinah Mushaf,
+     * Sheikh Al-Minshawi, start at page 3 with Al-Fatiha and page 2 known), so the app opens directly
+     * to the daily plan with no intro screens. Does nothing if a profile already exists.
+     */
+    suspend fun ensureDefaultProfile(): Long = createMutex.withLock {
+        db.profiles().all().firstOrNull()?.let { return@withLock it.id }
+        val id = createDefaultProfile("طالب القرآن", 3, emptySet(), setOf(1, 2))
+        ensureDay(id)
+        id
+    }
+
+    /** A student with the default plan settings (used by first launch and "add student"). */
+    suspend fun createDefaultProfile(name: String, startPage: Int, prior: Set<Int>, base: Set<Int>): Long =
+        createProfile(
+            ProfileEntity(name = name, startDate = today().toEpochDay(), level = if (prior.isEmpty()) "beginner" else "some", startPage = startPage),
+            prior, base, com.alhusun.khamsa.notify.ReminderScheduler.defaultTimes(),
+        )
 
     suspend fun updateProfile(p: ProfileEntity, regenerateToday: Boolean = true) {
         db.profiles().update(p)
