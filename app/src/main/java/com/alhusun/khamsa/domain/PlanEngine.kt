@@ -81,11 +81,22 @@ data class PlannedTask(
 data class PlanConfig(
     /** Pace in half pages per day: 1 = half a page, 2 = one page (default), 4 = two pages. */
     val halfPagesPerDay: Int = 2,
-    /** Fortress 1 reading, juz per day (2 by default; 1 = monthly khatmah). */
-    val readingJuzPerDay: Int = 2,
+    /** Fortress 1 reading in hizb per day (4 = 2 juz, the book's default; 2 = 1 juz = monthly khatmah). */
+    val readingHizbPerDay: Int = 4,
+    /** Fortress 1 listening in hizb per day (at least 1 in the book). */
+    val listeningHizbPerDay: Int = 1,
+    /** Fortress 2 weekly preparation enabled. */
+    val weeklyPrep: Boolean = true,
+    /** Fortress 2 nightly and pre-memorization preparation minutes (15 in the book). */
+    val nightlyPrepMinutes: Int = 15,
+    val prePrepMinutes: Int = 15,
+    /** Fortress 5 minutes per new page (15 in the book). */
+    val newMemoMinutes: Int = 15,
     /** Weekday of the first far-review tube; the book uses Saturday. Each next tube is the next weekday. */
     val firstTubeDay: DayOfWeek = DayOfWeek.SATURDAY,
+    /** Fortress 4: near-review pages (20 = 1 juz in the book). */
     val nearSize: Int = 20,
+    /** Fortress 3: far-review pages per tube / per day (40 = 2 juz in the book). */
     val tubeSize: Int = 40,
     /** The first tube starts once this many pages have accumulated after the near pages. */
     val firstTubeThreshold: Int = 5,
@@ -103,7 +114,8 @@ data class MemoState(
     val reviewOrder: List<Int>,
     val remaining: List<Int>,
     val firstHalfDone: Boolean = false,
-    val readingJuz: Int = 1,
+    /** Next hizb (1..60) of the Fortress 1 continuous reading. */
+    val readingHizb: Int = 1,
     val listeningHizb: Int = 1,
     val weakPages: List<Int> = emptyList(),
     /** Position in the far pool where the next rotation review starts (rotation phase only). */
@@ -187,6 +199,9 @@ object PlanEngine {
     /** Juz read in Fortress 1 starting at [startJuz]. */
     fun readingJuz(startJuz: Int, count: Int): List<Int> = (0 until count).map { ((startJuz - 1 + it) % 30) + 1 }
 
+    /** Hizbs read in Fortress 1 starting at [startHizb] (wraps after hizb 60). */
+    fun hizbRun(startHizb: Int, count: Int): List<Int> = (0 until count.coerceAtLeast(1)).map { ((startHizb - 1 + it) % 60) + 1 }
+
     /**
      * Generates the plan for one day from the state at the start of that day.
      * [juzPages] and [hizbPages] give page ranges of a juz / hizb in the Madinah Mushaf.
@@ -202,31 +217,35 @@ object PlanEngine {
         val h = cfg.halfPagesPerDay
 
         // Fortress 1: continuous reading + systematic listening.
-        val juzList = readingJuz(state.readingJuz, cfg.readingJuzPerDay)
+        // Book: 2 juz in at most 30 minutes, i.e. 7.5 minutes per hizb.
+        val readHizbs = hizbRun(state.readingHizb, cfg.readingHizbPerDay)
         tasks += PlannedTask(
             TaskType.READING,
-            ranges = juzList.map { juzPages(it).let { r -> PageRange(r.first, r.last) } }.mergeAdjacent(),
-            minutes = 15 * cfg.readingJuzPerDay,
-            extra = juzList.first(), extra2 = juzList.size,
+            ranges = readHizbs.map { hizbPages(it).let { r -> PageRange(r.first, r.last) } }.mergeAdjacent(),
+            minutes = (readHizbs.size * 15 + 1) / 2,
+            extra = readHizbs.first(), extra2 = readHizbs.size,
         )
-        val hz = hizbPages(state.listeningHizb)
-        tasks += PlannedTask(TaskType.LISTENING, ranges = listOf(PageRange(hz.first, hz.last)), minutes = 20, extra = state.listeningHizb)
+        val listenHizbs = hizbRun(state.listeningHizb, cfg.listeningHizbPerDay)
+        tasks += PlannedTask(
+            TaskType.LISTENING, ranges = listenHizbs.map { hizbPages(it).let { r -> PageRange(r.first, r.last) } }.mergeAdjacent(),
+            minutes = 20 * listenHizbs.size, extra = listenHizbs.first(), extra2 = listenHizbs.size,
+        )
 
         if (!state.finished) {
             // Fortress 2: preparation.
             val dayIndex = Math.floorMod(date.dayOfWeek.value - cfg.firstTubeDay.value, 7)
             val daysLeftThisWeek = 7 - dayIndex
             val nextWeek = unitPages(nextUnits(state, daysLeftThisWeek * h, 7 * h))
-            if (nextWeek.isNotEmpty()) {
+            if (cfg.weeklyPrep && nextWeek.isNotEmpty()) {
                 // Book: reading next week's 7 pages once takes about 10 minutes.
                 tasks += PlannedTask(TaskType.WEEKLY_PREP, ranges = PageRange.compress(nextWeek), minutes = maxOf(5, (nextWeek.size * 10 + 6) / 7))
             }
             val tomorrow = nextUnits(state, h, h)
             if (tomorrow.isNotEmpty()) {
-                tasks += PlannedTask(TaskType.NIGHTLY_PREP, ranges = PageRange.compress(unitPages(tomorrow)), units = tomorrow, minutes = 15)
+                tasks += PlannedTask(TaskType.NIGHTLY_PREP, ranges = PageRange.compress(unitPages(tomorrow)), units = tomorrow, minutes = cfg.nightlyPrepMinutes)
             }
             val today = nextUnits(state, 0, h)
-            tasks += PlannedTask(TaskType.PRE_PREP, ranges = PageRange.compress(unitPages(today)), units = today, minutes = 15)
+            tasks += PlannedTask(TaskType.PRE_PREP, ranges = PageRange.compress(unitPages(today)), units = today, minutes = cfg.prePrepMinutes)
         }
 
         // Fortress 3: far review (tubes).
@@ -244,7 +263,7 @@ object PlanEngine {
         // Fortress 5: new memorization.
         if (!state.finished) {
             val today = nextUnits(state, 0, h)
-            tasks += PlannedTask(TaskType.NEW_MEMO, ranges = PageRange.compress(unitPages(today)), units = today, minutes = maxOf(15, 15 * h / 2))
+            tasks += PlannedTask(TaskType.NEW_MEMO, ranges = PageRange.compress(unitPages(today)), units = today, minutes = maxOf(cfg.newMemoMinutes, cfg.newMemoMinutes * h / 2))
         }
         return tasks
     }
@@ -265,7 +284,7 @@ object PlanEngine {
     }
 
     fun advanceReading(state: MemoState, cfg: PlanConfig) =
-        state.copy(readingJuz = ((state.readingJuz - 1 + cfg.readingJuzPerDay) % 30) + 1)
+        state.copy(readingHizb = ((state.readingHizb - 1 + cfg.readingHizbPerDay) % 60) + 1)
 
     /** After a rotation far review is completed, the next one starts 40 pages further. */
     fun advanceFarCursor(state: MemoState, cfg: PlanConfig): MemoState {
@@ -273,7 +292,8 @@ object PlanEngine {
         return state.copy(farCursor = if (pool == 0) 0 else Math.floorMod(state.farCursor + cfg.tubeSize, pool))
     }
 
-    fun advanceListening(state: MemoState) = state.copy(listeningHizb = (state.listeningHizb % 60) + 1)
+    fun advanceListening(state: MemoState, cfg: PlanConfig = PlanConfig()) =
+        state.copy(listeningHizb = ((state.listeningHizb - 1 + cfg.listeningHizbPerDay) % 60) + 1)
 
     /** Memorization order for a profile: from the start page to the end, then wrap to the beginning. */
     fun memorizationSequence(startPage: Int, alreadyMemorized: Set<Int>, totalPages: Int = 604): List<Int> =
@@ -311,7 +331,7 @@ object PlanEngine {
             out += ProjectedDay(date, n, tasks)
             if (tasks.any { it.type == TaskType.FAR_REVIEW && it.extra == ROTATION }) s = advanceFarCursor(s, cfg)
             tasks.firstOrNull { it.type == TaskType.NEW_MEMO }?.let { s = applyMemorized(s, it.units) }
-            s = advanceListening(advanceReading(s, cfg))
+            s = advanceListening(advanceReading(s, cfg), cfg)
             date = date.plusDays(1); n++
         }
         return out
@@ -325,7 +345,8 @@ private fun List<PageRange>.mergeAdjacent(): List<PageRange> {
     val out = ArrayList<PageRange>()
     for (r in this) {
         val last = out.lastOrNull()
-        if (last != null && last.to + 1 == r.from) out[out.size - 1] = PageRange(last.from, r.to) else out += r
+        // Consecutive hizbs/juz can share a boundary page.
+        if (last != null && r.from in last.from..last.to + 1) out[out.size - 1] = PageRange(last.from, maxOf(last.to, r.to)) else out += r
     }
     return out
 }

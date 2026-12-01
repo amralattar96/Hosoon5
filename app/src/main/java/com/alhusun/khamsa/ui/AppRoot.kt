@@ -197,6 +197,7 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("profiles") { ProfilesScreen(nav) }
             composable("account") { AccountScreen(nav) }
             composable("add_student") { AddStudentScreen(nav) }
+            composable("portions") { com.alhusun.khamsa.ui.screens.PortionsScreen(nav) }
         }
     }
 }
@@ -236,7 +237,8 @@ fun BadgeAwardDialog(badge: BadgeDef, profile: ProfileEntity, onDismiss: () -> U
 @Composable
 fun rememberLaunch(): (suspend () -> Unit) -> Unit {
     val scope = rememberCoroutineScope()
-    return { block -> scope.launch { block() } }
+    // UI work (navigation, state) after suspending calls must resume on the main thread.
+    return { block -> scope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) { block() } }
 }
 
 @Composable

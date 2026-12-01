@@ -227,7 +227,7 @@ interface ResetDao {
         ProfileEntity::class, MemorizedPageEntity::class, TaskEntity::class, TaskTimeEntity::class,
         BadgeEntity::class, RecordingEntity::class, TestResultEntity::class, CircleEntity::class, CircleEntryEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -246,7 +246,22 @@ abstract class AppDatabase : RoomDatabase() {
          * User progress must survive app updates: the schema is exported (app/schemas) and every
          * future version must ship a Migration. There is deliberately no destructive fallback.
          */
-        val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf()
+        /** v1 → v2: editable daily portions per fortress. Existing reading settings are converted (juz → hizb). */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                val cols = listOf(
+                    "readingHizbPerDay INTEGER NOT NULL DEFAULT 4", "readingHizb INTEGER NOT NULL DEFAULT 1",
+                    "listeningHizbPerDay INTEGER NOT NULL DEFAULT 1", "weeklyPrep INTEGER NOT NULL DEFAULT 1",
+                    "nightlyPrepMinutes INTEGER NOT NULL DEFAULT 15", "nightlyListenTimes INTEGER NOT NULL DEFAULT 10",
+                    "prePrepMinutes INTEGER NOT NULL DEFAULT 15", "farPagesPerDay INTEGER NOT NULL DEFAULT 40",
+                    "nearPages INTEGER NOT NULL DEFAULT 20", "newMemoMinutes INTEGER NOT NULL DEFAULT 15",
+                )
+                cols.forEach { db.execSQL("ALTER TABLE profiles ADD COLUMN $it") }
+                db.execSQL("UPDATE profiles SET readingHizbPerDay = readingJuzPerDay * 2, readingHizb = ((readingJuz - 1) * 2) + 1")
+            }
+        }
+
+        val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2)
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "husun.db")

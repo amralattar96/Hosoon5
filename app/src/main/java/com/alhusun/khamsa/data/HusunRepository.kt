@@ -127,7 +127,14 @@ class HusunRepository(
 
     fun config(p: ProfileEntity) = PlanConfig(
         halfPagesPerDay = p.halfPagesPerDay,
-        readingJuzPerDay = p.readingJuzPerDay,
+        readingHizbPerDay = p.readingHizbPerDay,
+        listeningHizbPerDay = p.listeningHizbPerDay,
+        weeklyPrep = p.weeklyPrep,
+        nightlyPrepMinutes = p.nightlyPrepMinutes,
+        prePrepMinutes = p.prePrepMinutes,
+        newMemoMinutes = p.newMemoMinutes,
+        nearSize = p.nearPages,
+        tubeSize = p.farPagesPerDay,
         firstTubeDay = DayOfWeek.of(p.firstTubeDay),
     )
 
@@ -139,7 +146,7 @@ class HusunRepository(
             reviewOrder = order,
             remaining = PlanEngine.memorizationSequence(p.startPage, memorized),
             firstHalfDone = p.firstHalfDone,
-            readingJuz = p.readingJuz,
+            readingHizb = p.readingHizb,
             listeningHizb = p.listeningHizb,
             weakPages = pages.filter { it.rating == Rating.WEAK }.map { it.page },
             farCursor = p.farCursor,
@@ -225,8 +232,8 @@ class HusunRepository(
         db.tasks().update(t.copy(status = TaskStatus.DONE, completedAt = System.currentTimeMillis()))
         when (TaskType.of(t.type)) {
             TaskType.NEW_MEMO -> applyNewMemo(p, t, rating)
-            TaskType.READING -> db.profiles().update(p.copy(readingJuz = ((p.readingJuz - 1 + maxOf(1, t.extra2)) % 30) + 1))
-            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = (p.listeningHizb % 60) + 1))
+            TaskType.READING -> db.profiles().update(p.copy(readingHizb = ((t.extra - 1 + maxOf(1, t.extra2)) % 60) + 1))
+            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = ((t.extra - 1 + maxOf(1, t.extra2)) % 60) + 1))
             TaskType.FAR_REVIEW -> if (t.extra == PlanEngine.ROTATION) {
                 val s = memoState(p)
                 db.profiles().update(p.copy(farCursor = PlanEngine.advanceFarCursor(s, config(p)).farCursor))
@@ -269,8 +276,8 @@ class HusunRepository(
                 val first = units.firstOrNull()
                 db.profiles().update(p.copy(firstHalfDone = first?.half == 2))
             }
-            TaskType.READING -> db.profiles().update(p.copy(readingJuz = Math.floorMod(p.readingJuz - 1 - maxOf(1, t.extra2), 30) + 1))
-            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = Math.floorMod(p.listeningHizb - 2, 60) + 1))
+            TaskType.READING -> db.profiles().update(p.copy(readingHizb = t.extra))
+            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = t.extra))
             else -> {}
         }
         db.tasks().update(t.copy(status = TaskStatus.PENDING, completedAt = 0))
@@ -470,6 +477,19 @@ class HusunRepository(
         val days = PlanEngine.project(start, memoState(p), config(p), { q.juzPages(it) }, { q.hizbPages(it) }, firstDayNumber = firstDay)
         return Projection(days, memoDone)
     }
+
+    /** Today's plan and the expected finish date for a draft of the profile's portions (before saving). */
+    suspend fun previewPortions(draft: ProfileEntity): Pair<List<PlannedTask>, LocalDate?> {
+        val q = quran()
+        val state = memoState(draft)
+        val cfg = config(draft)
+        val today = planFor(today(), state, cfg, q)
+        val days = PlanEngine.project(today(), state, cfg, { q.juzPages(it) }, { q.hizbPages(it) })
+        return today to PlanEngine.expectedCompletion(days)
+    }
+
+    private fun planFor(date: LocalDate, state: MemoState, cfg: PlanConfig, q: QuranData) =
+        PlanEngine.planFor(date, state, cfg, { q.juzPages(it) }, { q.hizbPages(it) })
 
     // ---------------------------------------------------------------- tests & recordings
 

@@ -27,6 +27,13 @@ fun unitLabel(q: QuranData, u: MemoUnit): String {
     return (if (u.half == 1) "النصف الأول من " else "النصف الثاني من ") + base + " (الآيات: $range)"
 }
 
+/** "الجزء ١ والجزء ٢" when the run is whole juz, otherwise "الحزب ٣" / "من الحزب ٣ إلى الحزب ٥". */
+fun hizbRunLabel(start: Int, count: Int): String {
+    val run = PlanEngine.hizbRun(start, count)
+    if (start % 2 == 1 && run.size % 2 == 0) return run.chunked(2).joinToString(" و") { "الجزء ${ar((it[0] + 1) / 2)}" }
+    return if (run.size == 1) "الحزب ${ar(run[0])}" else "من الحزب ${ar(run.first())} إلى الحزب ${ar(run.last())}"
+}
+
 fun rangesLabel(q: QuranData, ranges: List<PageRange>): String = ranges.joinToString("\n") { q.rangeLabel(it.from, it.to) }
 
 /** Human description lines of a task, telling exactly what to do. */
@@ -35,15 +42,14 @@ fun describe(q: QuranData, t: TaskEntity, p: ProfileEntity): List<String> {
     val units = MemoUnit.decodeAll(t.units)
     return when (TaskType.of(t.type)) {
         TaskType.READING -> {
-            val juz = PlanEngine.readingJuz(t.extra, maxOf(1, t.extra2))
             listOf(
-                "اقرأ " + juz.joinToString(" و") { "الجزء ${ar(it)}" } + " من المصحف",
+                "اقرأ " + hizbRunLabel(t.extra, maxOf(1, t.extra2)) + " من المصحف",
                 rangesLabel(q, ranges),
                 "حدرًا مع مراعاة أحكام التجويد قدر الإمكان، في ${ar(t.minutes)} دقيقة على الأكثر",
             )
         }
         TaskType.LISTENING -> listOf(
-            "استمع إلى الحزب ${ar(t.extra)} من ختمة مرتّلة",
+            "استمع إلى " + hizbRunLabel(t.extra, maxOf(1, t.extra2)) + " من ختمة مرتّلة",
             rangesLabel(q, ranges),
             "القارئ: ${Reciters.label(p.reciter)}",
         )
@@ -53,12 +59,12 @@ fun describe(q: QuranData, t: TaskEntity, p: ProfileEntity): List<String> {
         )
         TaskType.NIGHTLY_PREP -> listOf(
             "صفحة الغد: " + units.joinToString("، ") { unitLabel(q, it) },
-            "استمع إليها أولًا بتركيز شديد من الشيخ محمد صديق المنشاوي ١٠ مرات أو ١٥ دقيقة أيهما أقرب",
-            "ثم كرّرها ١٥ دقيقة قبل النوم بالترتيل السريع نسبيًا",
+            "استمع إليها أولًا بتركيز شديد من الشيخ محمد صديق المنشاوي ${ar(p.nightlyListenTimes)} مرات أو ${ar(t.minutes)} دقيقة أيهما أقرب",
+            "ثم كرّرها ${ar(t.minutes)} دقيقة قبل النوم بالترتيل السريع نسبيًا",
         )
         TaskType.PRE_PREP -> listOf(
             "قبل الحفظ مباشرة: " + units.joinToString("، ") { unitLabel(q, it) },
-            "كرّرها من المصحف حدرًا بتركيز ١٥ دقيقة (نحو ١٠ مرات)",
+            "كرّرها من المصحف حدرًا بتركيز ${ar(t.minutes)} دقيقة (نحو ١٠ مرات)",
         )
         TaskType.FAR_REVIEW -> {
             val head = if (t.extra == PlanEngine.ROTATION) "مراجعة دورية لجزأين من المحفوظ البعيد"
@@ -89,6 +95,6 @@ fun firstPage(t: TaskEntity): Int =
 fun taskAyahs(q: QuranData, t: TaskEntity): List<AyahKey> {
     val units = MemoUnit.decodeAll(t.units)
     if (units.isNotEmpty()) return units.flatMap { q.pageHalf(it.page, it.half) }.map { it.key }
-    if (t.type == TaskType.LISTENING.id) return q.hizbAyahs(t.extra).map { it.key }
+    if (t.type == TaskType.LISTENING.id) return PlanEngine.hizbRun(t.extra, maxOf(1, t.extra2)).flatMap { q.hizbAyahs(it) }.map { it.key }
     return PageRange.decodeAll(t.ranges).flatMap { r -> (r.from..r.to).flatMap { q.pageAyahs(it) } }.map { it.key }
 }

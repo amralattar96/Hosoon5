@@ -99,6 +99,36 @@ class ScreensTest {
         org.junit.Assert.assertEquals(0, rule.onAllNodesWithText("الأنبوب الأول", substring = true).fetchSemanticsNodes().size)
     }
 
+    @Test fun portionsLiveInMoreAndRecalculateThePlan() {
+        waitText("اليوم ")
+        // Nothing about portions or speed remains in Settings.
+        tab("المزيد")
+        rule.onAllNodesWithText("الإعدادات").onFirst().performClick()
+        waitText("المظهر")
+        for (t in listOf("سرعة الحفظ", "القراءة المستمرة", "مراجعة القريب")) org.junit.Assert.assertEquals(t, 0, rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().size)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitText("تعديل الأوراد")
+        rule.onAllNodesWithText("تعديل الأوراد").onFirst().performClick()
+        waitText("المعاينة")
+        shot("20_portions")
+        // Fortress 1 from 2 juz to 1 juz.
+        rule.onAllNodesWithText("جزء").onFirst().performClick()
+        rule.onAllNodesWithText("حفظ").onFirst().performClick()
+        val app: HusunApp = androidx.test.core.app.ApplicationProvider.getApplicationContext()
+        fun todayReading() = runBlocking {
+            val p = app.container.repo.activeProfile()!!
+            app.container.db.tasks().day(p.id, java.time.LocalDate.now().toEpochDay()).firstOrNull { it.type == TaskType.READING.id && it.status == 0 }
+        }
+        // Saving regenerates today's pending tasks with the new amount (let the main thread run while waiting).
+        var tries = 0
+        while (todayReading()?.extra2 != 2 && tries++ < 100) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(100)
+        }
+        val reading = todayReading()!!
+        org.junit.Assert.assertEquals(15, reading.minutes)
+        org.junit.Assert.assertEquals(2, reading.extra2)
+    }
+
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onNodeWithContentDescriptionSafe(desc: String) {
         val nodes = onAllNodes(androidx.compose.ui.test.hasContentDescription(desc)).fetchSemanticsNodes()
         if (nodes.isNotEmpty()) onAllNodes(androidx.compose.ui.test.hasContentDescription(desc)).onFirst().performClick()

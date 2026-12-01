@@ -144,12 +144,12 @@ fun TaskSessionScreen(nav: NavHostController, taskId: Long) {
                 when (type) {
                     TaskType.NIGHTLY_PREP -> {
                         FilledTonalButton(onClick = { // The book specifies Sheikh Al-Minshawi for nightly preparation.
-                            c.audio.play(ayahs, com.alhusun.khamsa.audio.Reciters.DEFAULT, "التحضير الليلي — ١٠ مرات", repeatAll = 10, speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
-                            Icon(Icons.Filled.Repeat, null); Text("  استمع ١٠ مرات (المنشاوي)")
+                            c.audio.play(ayahs, com.alhusun.khamsa.audio.Reciters.DEFAULT, "التحضير الليلي — ${ar(p.nightlyListenTimes)} مرات", repeatAll = p.nightlyListenTimes, speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
+                            Icon(Icons.Filled.Repeat, null); Text("  استمع ${ar(p.nightlyListenTimes)} مرات (المنشاوي)")
                         }
                     }
-                    TaskType.LISTENING -> FilledTonalButton(onClick = { c.audio.play(ayahs, p.reciter, "الحزب ${ar(t.extra)}", speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.Headphones, null); Text("  تشغيل الحزب ${ar(t.extra)}")
+                    TaskType.LISTENING -> FilledTonalButton(onClick = { c.audio.play(ayahs, p.reciter, hizbRunLabel(t.extra, maxOf(1, t.extra2)), speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Headphones, null); Text("  تشغيل " + hizbRunLabel(t.extra, maxOf(1, t.extra2)))
                     }
                     TaskType.READING -> {}
                     else -> FilledTonalButton(onClick = { c.audio.play(ayahs, p.reciter, type.title, speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {

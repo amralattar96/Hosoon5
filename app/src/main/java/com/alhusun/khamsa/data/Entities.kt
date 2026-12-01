@@ -1,5 +1,6 @@
 package com.alhusun.khamsa.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -35,6 +36,26 @@ data class ProfileEntity(
     val prayerMethod: String = "EGYPT",
     val asrHanafi: Boolean = false,
     val avatar: Int = 0,
+    // ---- v2: daily portions ("الأوراد") editable per fortress. Defaults = the book's plan. ----
+    /** Fortress 1 continuous reading, in hizb per day (4 = 2 juz). Replaces readingJuzPerDay. */
+    @ColumnInfo(defaultValue = "4") val readingHizbPerDay: Int = 4,
+    /** Fortress 1 reading position (next hizb, 1..60). Replaces readingJuz. */
+    @ColumnInfo(defaultValue = "1") val readingHizb: Int = 1,
+    /** Fortress 1 systematic listening, hizb per day (at least 1). */
+    @ColumnInfo(defaultValue = "1") val listeningHizbPerDay: Int = 1,
+    /** Fortress 2 weekly preparation on/off. */
+    @ColumnInfo(defaultValue = "1") val weeklyPrep: Boolean = true,
+    /** Fortress 2 nightly preparation: repetition minutes and number of listens. */
+    @ColumnInfo(defaultValue = "15") val nightlyPrepMinutes: Int = 15,
+    @ColumnInfo(defaultValue = "10") val nightlyListenTimes: Int = 10,
+    /** Fortress 2 pre-memorization preparation minutes. */
+    @ColumnInfo(defaultValue = "15") val prePrepMinutes: Int = 15,
+    /** Fortress 3 far review: pages per tube / per day (40 = 2 juz). */
+    @ColumnInfo(defaultValue = "40") val farPagesPerDay: Int = 40,
+    /** Fortress 4 near review: pages adjacent to the new page (20 = 1 juz). */
+    @ColumnInfo(defaultValue = "20") val nearPages: Int = 20,
+    /** Fortress 5 new memorization minutes per page. */
+    @ColumnInfo(defaultValue = "15") val newMemoMinutes: Int = 15,
 )
 
 object Rating {

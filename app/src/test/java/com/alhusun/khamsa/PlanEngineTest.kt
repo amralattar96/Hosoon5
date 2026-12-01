@@ -239,4 +239,27 @@ class PlanEngineTest {
         }
         for (p in 3..604) assertEquals("v1 page $p", 15, v1.pageLines(p).size)
     }
+
+    @Test fun editedPortionsChangeThePlan() {
+        // Fortress 1: 1 juz instead of 2 → juz 1 only (pages 1–21), 15 minutes; listening 2 hizb.
+        val c2 = cfg.copy(readingHizbPerDay = 2, listeningHizbPerDay = 2, nearSize = 10, tubeSize = 20,
+            nightlyPrepMinutes = 10, prePrepMinutes = 20, newMemoMinutes = 20, weeklyPrep = false)
+        val proj = PlanEngine.project(day1, newUserState(), c2, juz, hizb)
+        val d = proj[0]
+        assertEquals(listOf(PageRange(1, 21)), d.task(TaskType.READING)!!.ranges)
+        assertEquals(15, d.task(TaskType.READING)!!.minutes)
+        assertEquals(40, d.task(TaskType.LISTENING)!!.minutes)
+        assertEquals(10, d.task(TaskType.NIGHTLY_PREP)!!.minutes)
+        assertEquals(20, d.task(TaskType.PRE_PREP)!!.minutes)
+        assertEquals(20, d.task(TaskType.NEW_MEMO)!!.minutes)
+        assertNull(d.task(TaskType.WEEKLY_PREP))
+        // Fortress 4: 10 near pages; Fortress 3: 20-page tubes.
+        assertEquals(10, proj[20].task(TaskType.NEAR_REVIEW)!!.pageCount)
+        val sat = proj.first { it.task(TaskType.FAR_REVIEW)?.extra == 0 && it.task(TaskType.FAR_REVIEW)!!.pageCount == 20 }
+        assertEquals(listOf(PageRange(3, 22)), sat.task(TaskType.FAR_REVIEW)!!.ranges)
+        // Reading advances by the edited amount: juz 2 the next day.
+        assertEquals(listOf(PageRange(22, 41)), proj[1].task(TaskType.READING)!!.ranges)
+        // Fortress 5 pace 1.5 pages/day finishes sooner.
+        assertEquals(402, PlanEngine.project(day1, newUserState(), cfg.copy(halfPagesPerDay = 3), juz, hizb).size)
+    }
 }

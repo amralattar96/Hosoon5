@@ -56,8 +56,7 @@ object Notifications {
     fun taskText(q: QuranData, t: TaskEntity): String {
         val ranges = PageRange.decodeAll(t.ranges)
         val where = when (TaskType.of(t.type)) {
-            TaskType.READING -> "الجزء ${ar(t.extra)}" + if (t.extra2 > 1) " و${ar((t.extra % 30) + 1)}" else ""
-            TaskType.LISTENING -> "الحزب ${ar(t.extra)}"
+            TaskType.READING, TaskType.LISTENING -> com.alhusun.khamsa.ui.screens.hizbRunLabel(t.extra, maxOf(1, t.extra2))
             else -> ranges.joinToString("، ") { q.rangeLabel(it.from, it.to) }
         }
         return "$where — ${ar(t.minutes)} دقيقة"

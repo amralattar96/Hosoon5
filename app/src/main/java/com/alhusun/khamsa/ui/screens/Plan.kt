@@ -123,8 +123,7 @@ fun PlanScreen(nav: NavHostController) {
                         Text(t.type.title + " (${ar(t.minutes)} د)", fontWeight = FontWeight.Bold)
                         val line = when (t.type) {
                             TaskType.NEW_MEMO, TaskType.NIGHTLY_PREP, TaskType.PRE_PREP -> t.units.joinToString("، ") { unitLabel(q, it) }
-                            TaskType.READING -> PlanEngine.readingJuz(t.extra, maxOf(1, t.extra2)).joinToString(" و") { "الجزء ${ar(it)}" }
-                            TaskType.LISTENING -> "الحزب ${ar(t.extra)}"
+                            TaskType.READING, TaskType.LISTENING -> hizbRunLabel(t.extra, maxOf(1, t.extra2))
                             else -> rangesLabel(q, t.ranges)
                         }
                         Text(line, fontSize = 14.sp)

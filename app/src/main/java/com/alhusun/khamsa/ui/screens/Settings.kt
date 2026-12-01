@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -113,6 +114,7 @@ fun MoreScreen(nav: NavHostController) {
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("المزيد")
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            MenuItem(Icons.Filled.Tune, "تعديل الأوراد") { nav.navigate("portions") }
             MenuItem(Icons.Filled.EmojiEvents, "الأوسمة والشهادات") { nav.navigate("badges") }
             MenuItem(Icons.Filled.Warning, "الصفحات الضعيفة") { nav.navigate("weak") }
             MenuItem(Icons.Filled.Quiz, "اختبار عشوائي من المحفوظ") { nav.navigate("test") }
@@ -162,20 +164,6 @@ fun SettingsScreen(nav: NavHostController) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(name, { name = it }, label = { Text("الاسم") }, singleLine = true, modifier = Modifier.weight(1f))
                     TextButton(onClick = { if (name.isNotBlank()) save(p.copy(name = name.trim())) }) { Text("حفظ") }
-                }
-                VSpace(8.dp)
-                Text("سرعة الحفظ اليومية", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1 to "نصف صفحة", 2 to "صفحة", 4 to "صفحتان").forEach { (v, l) ->
-                        FilterChip(p.halfPagesPerDay == v, { save(p.copy(halfPagesPerDay = v)) }, label = { Text(l) })
-                    }
-                }
-                Text("يُعاد حساب خطة اليوم والجدول وتاريخ الختم تلقائيًا.", fontSize = 12.sp)
-                VSpace(8.dp)
-                Text("القراءة المستمرة (الحصن الأول)", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(p.readingJuzPerDay == 2, { save(p.copy(readingJuzPerDay = 2)) }, label = { Text("جزءان يوميًا") })
-                    FilterChip(p.readingJuzPerDay == 1, { save(p.copy(readingJuzPerDay = 1)) }, label = { Text("جزء يوميًا (ختمة شهرية)") })
                 }
                 VSpace(8.dp)
                 Text("القارئ", fontWeight = FontWeight.Bold)

@@ -244,12 +244,12 @@ class AppIntegrationTest {
         c.repo.completeTask(d0.first { it.type == TaskType.READING.id }.id)
         c.repo.completeTask(d0.first { it.type == TaskType.LISTENING.id }.id)
         val d1 = c.repo.ensureDay(pid, LocalDate.ofEpochDay(p.startDate + 1))
-        assertEquals(3, d1.first { it.type == TaskType.READING.id }.extra) // juz 3–4 after 1–2
+        assertEquals(5, d1.first { it.type == TaskType.READING.id }.extra) // hizb 5 (juz 3) after juz 1–2
         assertEquals(2, d1.first { it.type == TaskType.LISTENING.id }.extra)
         // Day 1 skipped: day 2 repeats the same reading (rolled over).
         val d2 = c.repo.ensureDay(pid, LocalDate.ofEpochDay(p.startDate + 2))
         val r2 = d2.first { it.type == TaskType.READING.id }
-        assertEquals(3, r2.extra)
+        assertEquals(5, r2.extra)
         assertEquals(p.startDate + 1, r2.rolledFrom)
     }
 
