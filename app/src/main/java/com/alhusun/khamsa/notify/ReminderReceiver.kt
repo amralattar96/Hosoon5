@@ -92,6 +92,8 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 context.container.scheduler.rescheduleAll()
                 MaintenanceWorker.schedule(context)
+                // A focus session still running after a restart keeps locking distracting apps.
+                if (context.container.prefs.focusEndAt > System.currentTimeMillis()) com.alhusun.khamsa.focus.FocusMonitorService.start(context)
             } finally {
                 pending.finish()
             }

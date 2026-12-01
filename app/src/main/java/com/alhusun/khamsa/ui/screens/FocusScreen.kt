@@ -62,9 +62,13 @@ fun FocusScreen(nav: NavHostController) {
     val hc = LocalHusunColors.current
     val context = LocalContext.current
     c.prefs.changes.collectAsState().value
-    var enabled by remember { mutableStateOf(FocusPolicy.serviceEnabled(context)) }
+    var usage by remember { mutableStateOf(FocusPolicy.hasUsageAccess(context)) }
+    var overlay by remember { mutableStateOf(FocusPolicy.canShowOverApps(context)) }
+    val enabled = usage && overlay
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { enabled = FocusPolicy.serviceEnabled(context) } }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { usage = FocusPolicy.hasUsageAccess(context); overlay = FocusPolicy.canShowOverApps(context) }
+    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val endAt = c.prefs.focusEndAt
     val active = endAt > now
@@ -86,10 +90,15 @@ fun FocusScreen(nav: NavHostController) {
             }
             item {
                 SectionCard(accent = if (enabled) hc.done else hc.missed) {
-                    Text("الإذن المطلوب: خدمة إمكانية الوصول", fontWeight = FontWeight.Bold)
-                    Text(if (enabled) "✓ مفعّل" else "غير مفعّل — لن تُقفل التطبيقات حتى تفعّله", color = if (enabled) hc.done else hc.missed)
-                    Text("تُستخدم فقط لمعرفة اسم التطبيق الذي يُفتح أثناء الجلسة، دون قراءة محتوى الشاشة ودون إرسال أي بيانات.", fontSize = 13.sp)
-                    if (!enabled) Button(onClick = { explain = true }) { Text("تفعيل الإذن") }
+                    Text("الأذونات المطلوبة", fontWeight = FontWeight.Bold)
+                    Text("تُستخدم أثناء الجلسة فقط لمعرفة التطبيق المفتوح وعرض شاشة القفل فوقه، دون قراءة محتوى الشاشة ودون إرسال أي بيانات.", fontSize = 13.sp)
+                    PermissionRow("الوصول إلى بيانات الاستخدام", "لمعرفة التطبيق المفتوح الآن", usage) {
+                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    PermissionRow("الظهور فوق التطبيقات الأخرى", "لعرض شاشة القفل فوق التطبيق المقفل", overlay) {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    if (!enabled) Text("فعّل الإذنين ثم ارجع إلى هذه الصفحة.", color = hc.missed, fontSize = 13.sp)
                 }
             }
             item {
@@ -115,7 +124,10 @@ fun FocusScreen(nav: NavHostController) {
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                         val dur = custom.toIntOrNull()?.coerceIn(5, 600) ?: minutes
                         Button(onClick = {
-                            if (!enabled) explain = true else c.prefs.focusEndAt = System.currentTimeMillis() + dur * 60_000L
+                            if (!enabled) explain = true else {
+                                c.prefs.focusEndAt = System.currentTimeMillis() + dur * 60_000L
+                                com.alhusun.khamsa.focus.FocusMonitorService.start(context)
+                            }
                             now = System.currentTimeMillis()
                         }, Modifier.fillMaxWidth()) { Text("ابدأ جلسة ${ar(dur)} دقيقة") }
                     }
@@ -143,20 +155,27 @@ fun FocusScreen(nav: NavHostController) {
     if (explain) AlertDialog(
         onDismissRequest = { explain = false },
         title = { Text("تفعيل وضع التركيز") },
-        text = { Text("سيفتح التطبيق إعدادات «إمكانية الوصول». اختر «الحصون الخمسة» ثم فعّل الخدمة.\n\nتعرف الخدمة اسم التطبيق المفتوح فقط أثناء الجلسة لتقفله، ولا تقرأ ما في الشاشة ولا ترسل أي شيء. يمكنك إيقافها في أي وقت من الإعدادات نفسها.") },
-        confirmButton = {
-            TextButton(onClick = {
-                explain = false
-                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text("فتح الإعدادات") }
-        },
-        dismissButton = { TextButton(onClick = { explain = false }) { Text("لاحقًا") } },
+        text = { Text("يحتاج وضع التركيز إذنين من إعدادات الهاتف:\n١. «الوصول إلى بيانات الاستخدام» لمعرفة التطبيق المفتوح.\n٢. «الظهور فوق التطبيقات الأخرى» لعرض شاشة القفل.\n\nاضغط على كل إذن في الصفحة واختر «الحصون الخمسة» ثم فعّله. يمكنك إلغاؤهما في أي وقت.") },
+        confirmButton = { TextButton(onClick = { explain = false }) { Text("حسنًا") } },
     )
     if (confirmEnd) AlertDialog(
         onDismissRequest = { confirmEnd = false },
         title = { Text("إنهاء جلسة التركيز؟") },
         text = { Text("ستُفتح كل التطبيقات مرة أخرى.") },
-        confirmButton = { TextButton(onClick = { confirmEnd = false; c.prefs.focusEndAt = 0L }) { Text("إنهاء") } },
+        confirmButton = { TextButton(onClick = { confirmEnd = false; c.prefs.focusEndAt = 0L; com.alhusun.khamsa.focus.FocusMonitorService.stop(context) }) { Text("إنهاء") } },
         dismissButton = { OutlinedButton(onClick = { confirmEnd = false }) { Text("متابعة الجلسة") } },
     )
+}
+
+
+@Composable
+private fun PermissionRow(title: String, why: String, granted: Boolean, onEnable: () -> Unit) {
+    val hc = LocalHusunColors.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text((if (granted) "✓ " else "✗ ") + title, color = if (granted) hc.done else hc.missed, fontWeight = FontWeight.Bold)
+            Text(why, fontSize = 12.sp)
+        }
+        if (!granted) OutlinedButton(onClick = onEnable) { Text("تفعيل") }
+    }
 }
