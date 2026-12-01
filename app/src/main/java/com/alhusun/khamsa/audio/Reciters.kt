@@ -26,7 +26,12 @@ object Reciters {
         Reciter("Yasser_Ad-Dussary_128kbps", "ياسر الدوسري", "مرتّل"),
     )
 
-    fun of(id: String) = list.firstOrNull { it.id == id } ?: list.first()
+    /** Full per-ayah catalog (everyayah.com), installed at start-up; the list above is the short recommended set. */
+    @Volatile var catalog: List<AyahReciter> = emptyList()
+
+    fun of(id: String) = list.firstOrNull { it.id == id }
+        ?: catalog.firstOrNull { it.id == id }?.let { Reciter(it.id, it.ar, "${it.style} • ${it.bitrate}") }
+        ?: list.first()
     fun label(id: String) = of(id).let { "${it.name} (${it.style})" }
 
     private fun fileName(sura: Int, ayah: Int) = "%03d%03d.mp3".format(sura, ayah)

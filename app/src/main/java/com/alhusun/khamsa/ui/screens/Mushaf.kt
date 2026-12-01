@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
@@ -139,12 +140,14 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
     var selected by remember { mutableStateOf<AyahKey?>(null) }
     var showIndex by remember { mutableStateOf(false) }
     var showDisplay by remember { mutableStateOf(false) }
+    var showLegend by remember { mutableStateOf(false) }
     var memoMode by remember { mutableStateOf(false) }
     val revealed = remember { mutableStateMapOf<Int, Int>() }
     var repeatAyah by remember { mutableIntStateOf(1) }
     var repeatPage by remember { mutableIntStateOf(1) }
     var followAudio by remember { mutableStateOf(true) }
-    val textMode = remember(prefsTick) { c.prefs.textMode }
+    val edition = remember(prefsTick) { com.alhusun.khamsa.quran.MushafEdition.of(c.prefs.mushafEdition) }
+    val textMode = remember(prefsTick) { c.prefs.textMode } || edition.textOnly
     val textScale = remember(prefsTick) { c.prefs.textScale }
 
     LaunchedEffect(page) { c.prefs.lastPage = page }
@@ -159,6 +162,7 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
         // Top bar
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { showIndex = true }) { Icon(Icons.Filled.FormatListBulleted, "الفهرس") }
+            IconButton(onClick = { nav.navigate("library") }) { Icon(Icons.Filled.LibraryBooks, "المصاحف والقرّاء") }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("سورة " + q.surasOnPage(page).joinToString(" • ") { q.sura(it).name }, fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
                 Text("الجزء ${ar(q.juzOfPage(page))} • الحزب ${ar(q.hizbOfPage(page))} • ص ${ar(page)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -175,12 +179,16 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
             onNext = { revealed[page] = ((revealed[page] ?: 0) + 1).coerceAtMost(q.pageAyahs(page).size) },
             onAll = { revealed[page] = q.pageAyahs(page).size }, onHide = { revealed[page] = 0 },
         )
+        if (edition == com.alhusun.khamsa.quran.MushafEdition.TAJWEED) Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            TextButton(onClick = { showLegend = !showLegend }) { Text(if (showLegend) "إخفاء دليل ألوان التجويد" else "دليل ألوان التجويد") }
+            if (showLegend) TajweedLegend()
+        }
         HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1, key = { it }) { idx ->
             val pg = idx + 1
             val visible: Set<AyahKey>? = if (!memoMode) null else q.pageAyahs(pg).take(revealed[pg] ?: 0).map { it.key }.toSet()
             val hidden: (AyahKey) -> Boolean = { k -> visible != null && k !in visible }
             val highlight = audio.current?.takeIf { audio.active && !audio.basmala }
-            if (textMode) TextPage(q, pg, textScale, highlight, selected, hidden) { selected = it }
+            if (textMode) TextPage(q, pg, textScale, highlight, selected, hidden, edition) { selected = it }
             else MushafPage(q, pg, highlight, selected, hidden, basmalaPlaying = audio.active && audio.basmala && audio.current?.let { q.pageOf(it.sura, 1) == pg } == true) { selected = it }
         }
         // Selected ayah actions
@@ -356,7 +364,14 @@ private fun SuraHeaderLine(name: String, height: Dp) {
 
 /** The page's ayahs as flowing text with adjustable size. */
 @Composable
-fun TextPage(q: QuranData, page: Int, scale: Float, highlight: AyahKey?, selected: AyahKey?, hidden: (AyahKey) -> Boolean, onSelect: (AyahKey?) -> Unit) {
+fun TextPage(
+    q: QuranData, page: Int, scale: Float, highlight: AyahKey?, selected: AyahKey?, hidden: (AyahKey) -> Boolean,
+    edition: com.alhusun.khamsa.quran.MushafEdition = com.alhusun.khamsa.quran.MushafEdition.MADINAH, onSelect: (AyahKey?) -> Unit,
+) {
+    val c = LocalContainer.current
+    val tajweed = if (edition == com.alhusun.khamsa.quran.MushafEdition.TAJWEED) c.tajweedText else null
+    val imlaei = if (edition == com.alhusun.khamsa.quran.MushafEdition.IMLAEI) c.imlaeiText else null
+    val font = if (edition.textOnly) com.alhusun.khamsa.ui.AmiriQuran else Hafs
     val hc = LocalHusunColors.current
     val selColor = MaterialTheme.colorScheme.secondaryContainer
     val ayahs = q.pageAyahs(page)
@@ -370,7 +385,18 @@ fun TextPage(q: QuranData, page: Int, scale: Float, highlight: AyahKey?, selecte
             }
             val start = length
             val bg = when { a.key == highlight -> hc.highlight; a.key == selected -> selColor; else -> Color.Transparent }
-            withStyle(SpanStyle(background = bg, color = if (hidden(a.key)) Color.Transparent else hc.pageText)) { append(a.text) }
+            val isHidden = hidden(a.key)
+            withStyle(SpanStyle(background = bg, color = if (isHidden) Color.Transparent else hc.pageText)) {
+                val runs = tajweed?.get(a.key)
+                when {
+                    runs != null -> runs.forEach { r ->
+                        val color = r.rule?.let { com.alhusun.khamsa.quran.TajweedRules.rules.getOrNull(it)?.second }
+                        if (color != null && !isHidden) withStyle(SpanStyle(color = color)) { append(r.text) } else append(r.text)
+                    }
+                    imlaei != null -> append(imlaei[a.key] ?: a.text)
+                    else -> append(a.text)
+                }
+            }
             append(" ")
             withStyle(SpanStyle(color = hc.gold, fontFamily = Amiri)) { append("\uFD3F" + ar(a.ayah) + "\uFD3E") }
             append(" ")
@@ -378,9 +404,9 @@ fun TextPage(q: QuranData, page: Int, scale: Float, highlight: AyahKey?, selecte
         }
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(
-            text, fontFamily = Hafs, fontSize = (24 * scale).sp, lineHeight = (24 * scale * 2.0f).sp, textAlign = TextAlign.Justify,
+            text, fontFamily = font, fontSize = (24 * scale).sp, lineHeight = (24 * scale * 2.0f).sp, textAlign = TextAlign.Justify,
             onTextLayout = { layout = it },
             modifier = Modifier.fillMaxWidth().pointerInput(page) {
                 detectTapGestures { pos ->
@@ -485,4 +511,20 @@ private fun IndexDialog(q: QuranData, onDismiss: () -> Unit, onGo: (Int) -> Unit
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } },
     )
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TajweedLegend() {
+    val seen = HashSet<String>()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        com.alhusun.khamsa.quran.TajweedRules.rules.forEach { (name, color) ->
+            if (!seen.add(name)) return@forEach
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                Box(Modifier.size(10.dp).background(color, RoundedCornerShape(50)))
+                Text(" $name", fontSize = 12.sp)
+            }
+        }
+    }
 }

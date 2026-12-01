@@ -110,7 +110,8 @@ class AudioController(private val context: Context) {
 
     private fun refresh(p: Player) {
         val id = p.currentMediaItem?.mediaId
-        val parts = id?.split(':')
+        // Ayah items are "sura:ayah:index"; full-surah items are "surah:moshaf:sura" (no ayah highlighting).
+        val parts = id?.split(':')?.takeIf { it.firstOrNull() != "surah" }
         val key = parts?.let { AyahKey(it[0].toInt(), it[1].toInt().coerceAtLeast(1)) }
         _state.value = _state.value.copy(
             current = key,
@@ -148,6 +149,26 @@ class AudioController(private val context: Context) {
             c.prepare()
             c.play()
             _state.value = _state.value.copy(title = title, error = null)
+        }
+    }
+
+    /** Plays complete surahs of an mp3quran.net recitation (downloaded files are used when present). */
+    fun playSurahs(moshaf: SurahMoshaf, reciterName: String, suras: List<Int>, startIndex: Int = 0, speed: Float = 1f) {
+        if (suras.isEmpty()) return
+        scope.launch {
+            val c = controller()
+            val items = suras.map { s ->
+                val f = ReciterCatalog.surahFile(context, moshaf.id, s)
+                MediaItem.Builder().setMediaId("surah:${moshaf.id}:$s")
+                    .setUri(if (f.exists() && f.length() > 0) android.net.Uri.fromFile(f) else android.net.Uri.parse(moshaf.url(s)))
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle("سورة رقم $s").setArtist(reciterName).build())
+                    .build()
+            }
+            c.setMediaItems(items, startIndex.coerceIn(0, items.size - 1), 0L)
+            c.repeatMode = Player.REPEAT_MODE_OFF
+            c.setPlaybackSpeed(speed)
+            c.prepare(); c.play()
+            _state.value = _state.value.copy(title = reciterName, error = null)
         }
     }
 

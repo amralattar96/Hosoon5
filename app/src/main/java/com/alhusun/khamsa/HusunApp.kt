@@ -27,6 +27,9 @@ open class HusunApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.alhusun.khamsa.audio.Reciters.catalog = com.alhusun.khamsa.audio.ReciterCatalog.everyAyah(this@HusunApp) }
+        }
         Notifications.createChannels(this)
         MaintenanceWorker.schedule(this)
         container.appScope.launch { container.scheduler.rescheduleAll() }
@@ -49,7 +52,7 @@ class Prefs(context: Context) {
     var theme: Int
         get() = sp.getInt("theme", 0)
         set(v) { sp.edit().putInt("theme", v).apply(); bump() }
-    /** 2 = current King Fahd Complex print, 1 = 1405H print */
+    /** Mushaf edition (quran/Editions.kt): 2 current Madinah print, 1 the 1405H print, 3 colour tajweed, 4 imla'i script */
     var mushafEdition: Int
         get() = sp.getInt("edition", 2)
         set(v) { sp.edit().putInt("edition", v).apply(); bump() }
@@ -63,6 +66,10 @@ class Prefs(context: Context) {
     var playbackSpeed: Float
         get() = sp.getFloat("speed", 1f)
         set(v) { sp.edit().putFloat("speed", v).apply(); bump() }
+    /** Chosen full-surah recitation (mp3quran.net moshaf id), 0 = none. */
+    var surahMoshaf: Int
+        get() = sp.getInt("surahMoshaf", 0)
+        set(v) { sp.edit().putInt("surahMoshaf", v).apply(); bump() }
     var lastPage: Int
         get() = sp.getInt("lastPage", 1)
         set(v) { sp.edit().putInt("lastPage", v).apply() }
@@ -109,7 +116,9 @@ class AppContainer(val context: Context) {
             quranEdition = ed
             quranDeferred = appScope.async(Dispatchers.IO) {
                 val a = context.assets
-                QuranData.load(a.open("quran/suras.tsv"), a.open("quran/ayat.tsv"), a.open(if (ed == 1) "quran/layout_v1.tsv" else "quran/layout_v2.tsv"), ed)
+                // Text editions (tajweed, imla'i) use the current Madinah print's page numbering.
+                val print = if (ed == 1) 1 else 2
+                QuranData.load(a.open("quran/suras.tsv"), a.open("quran/ayat.tsv"), a.open(if (print == 1) "quran/layout_v1.tsv" else "quran/layout_v2.tsv"), print)
                     .also { _quranFlow.value = it }
             }
         }
@@ -118,6 +127,10 @@ class AppContainer(val context: Context) {
 
     suspend fun quran(): QuranData = quranAsync().await()
     fun preloadQuran() { quranAsync() }
+
+    /** Alternative texts for the text editions, loaded on first use. */
+    val tajweedText by lazy { com.alhusun.khamsa.quran.EditionTexts.loadTajweed(context.assets.open("quran/tajweed.tsv")) }
+    val imlaeiText by lazy { com.alhusun.khamsa.quran.EditionTexts.loadImlaei(context.assets.open("quran/imlaei.tsv")) }
 
     val repo: HusunRepository by lazy { HusunRepository(context, db, prefs) { quran() } }
     val scheduler: ReminderScheduler by lazy { ReminderScheduler(context, db, repo) }

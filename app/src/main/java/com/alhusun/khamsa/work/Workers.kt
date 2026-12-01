@@ -155,6 +155,59 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 }
 
+/** Downloads complete surahs of an mp3quran.net recitation for offline listening. */
+class SurahDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    companion object {
+        const val KEY_MOSHAF = "moshaf"
+        const val KEY_SURAS = "suras"
+        fun tag(moshaf: Int) = "surahs:$moshaf"
+        fun enqueue(context: Context, moshaf: Int, suras: IntArray) {
+            val req = OneTimeWorkRequestBuilder<SurahDownloadWorker>()
+                .setInputData(workDataOf(KEY_MOSHAF to moshaf, KEY_SURAS to suras))
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .addTag(DownloadWorker.TAG).addTag(tag(moshaf))
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork("surahs-$moshaf-" + suras.joinToString("_").take(80), ExistingWorkPolicy.KEEP, req)
+        }
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = info(0, 0)
+
+    private fun info(done: Int, total: Int): ForegroundInfo {
+        val n = NotificationCompat.Builder(applicationContext, Notifications.CH_DOWNLOADS)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle("تنزيل السور للاستماع دون اتصال")
+            .setContentText("${ar(done)} / ${ar(total)} سورة").setProgress(total, done, total == 0).setOngoing(true).setSilent(true).build()
+        return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(4243, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(4243, n)
+    }
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val id = inputData.getInt(KEY_MOSHAF, 0)
+        val suras = inputData.getIntArray(KEY_SURAS) ?: IntArray(0)
+        val (_, moshaf) = com.alhusun.khamsa.audio.ReciterCatalog.moshaf(applicationContext, id) ?: return@withContext Result.failure()
+        val todo = suras.filter { it in moshaf.surahSet && !com.alhusun.khamsa.audio.ReciterCatalog.surahFile(applicationContext, id, it).let { f -> f.exists() && f.length() > 0 } }
+        runCatching { setForeground(info(0, todo.size)) }
+        var failed = 0
+        todo.forEachIndexed { i, s ->
+            if (isStopped) return@withContext Result.failure()
+            val target = com.alhusun.khamsa.audio.ReciterCatalog.surahFile(applicationContext, id, s).apply { parentFile?.mkdirs() }
+            val tmp = File(target.parentFile, target.name + ".part")
+            val ok = runCatching {
+                val c = URL(moshaf.url(s)).openConnection() as HttpURLConnection
+                try {
+                    c.connectTimeout = 15000; c.readTimeout = 60000
+                    if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+                    c.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                } finally { c.disconnect() }
+                tmp.length() > 0 && tmp.renameTo(target)
+            }.getOrDefault(false)
+            if (!ok) { failed++; tmp.delete() }
+            setProgress(workDataOf(DownloadWorker.KEY_DONE to i + 1, DownloadWorker.KEY_TOTAL to todo.size))
+            runCatching { setForeground(info(i + 1, todo.size)) }
+        }
+        if (failed > 0) Result.retry() else Result.success()
+    }
+}
+
 object AudioStore {
     /** Number of downloaded ayah files of a juz for a reciter, and the juz's total. */
     fun juzStatus(context: Context, q: com.alhusun.khamsa.quran.QuranData, reciter: String, juz: Int): Pair<Int, Int> {

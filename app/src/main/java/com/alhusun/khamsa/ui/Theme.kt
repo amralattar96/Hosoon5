@@ -20,6 +20,8 @@ import com.alhusun.khamsa.R
 
 val Amiri = FontFamily(Font(R.font.amiri, FontWeight.Normal), Font(R.font.amiri_bold, FontWeight.Bold))
 val Hafs = FontFamily(Font(R.font.uthmanic_hafs))
+/** Amiri Quran (OFL) for the Tanzil-style texts of the tajweed and imla'i editions. */
+val AmiriQuran = FontFamily(Font(R.font.amiri_quran))
 
 /** Extra colors beyond Material roles. */
 data class HusunColors(

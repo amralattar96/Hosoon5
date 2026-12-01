@@ -197,6 +197,12 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("profiles") { ProfilesScreen(nav) }
             composable("account") { AccountScreen(nav) }
             composable("add_student") { AddStudentScreen(nav) }
+            composable("library?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
+                com.alhusun.khamsa.ui.screens.LibraryScreen(nav, it.arguments?.getInt("tab") ?: 0)
+            }
+            composable("reciter/{kind}/{id}") {
+                com.alhusun.khamsa.ui.screens.ReciterDetailScreen(nav, it.arguments?.getString("kind") ?: "ayah", it.arguments?.getString("id") ?: "")
+            }
             composable("fortress_alarms") { com.alhusun.khamsa.ui.screens.FortressAlarmsScreen(nav) }
             composable("updates") { com.alhusun.khamsa.ui.screens.UpdatesScreen(nav) }
             composable("portions") { com.alhusun.khamsa.ui.screens.PortionsScreen(nav) }

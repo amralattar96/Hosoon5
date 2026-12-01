@@ -161,7 +161,6 @@ fun SettingsScreen(nav: NavHostController) {
     var name by remember(p.id) { mutableStateOf(p.name) }
     var addJuz by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
-    var editionConfirm by remember { mutableStateOf<Int?>(null) }
     fun save(np: ProfileEntity) = launch { c.repo.updateProfile(np); c.scheduler.rescheduleAll() }
 
     Column(Modifier.fillMaxSize()) {
@@ -174,14 +173,9 @@ fun SettingsScreen(nav: NavHostController) {
                     TextButton(onClick = { if (name.isNotBlank()) save(p.copy(name = name.trim())) }) { Text("حفظ") }
                 }
                 VSpace(8.dp)
-                Text("القارئ", fontWeight = FontWeight.Bold)
-                var reciterMenu by remember { mutableStateOf(false) }
-                OutlinedButton(onClick = { reciterMenu = true }) { Text(Reciters.label(p.reciter)) }
-                if (reciterMenu) AlertDialog(
-                    onDismissRequest = { reciterMenu = false }, title = { Text("اختر القارئ") },
-                    text = { LazyColumn { items(Reciters.list) { r -> Choice("${r.name} — ${r.style}", r.id == p.reciter) { reciterMenu = false; save(p.copy(reciter = r.id)) } } } },
-                    confirmButton = { TextButton(onClick = { reciterMenu = false }) { Text("إغلاق") } },
-                )
+                Text("المصحف والقارئ", fontWeight = FontWeight.Bold)
+                Text("${com.alhusun.khamsa.quran.MushafEdition.of(c.prefs.mushafEdition).title} • ${Reciters.label(p.reciter)}", fontSize = 13.sp)
+                OutlinedButton(onClick = { nav.navigate("library") }) { Text("المصاحف والقرّاء") }
                 VSpace(8.dp)
                 Text("التذكير الثاني اللطيف بعد: ${if (p.followUpMinutes == 0) "متوقف" else "${ar(p.followUpMinutes)} دقيقة"}", fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -198,12 +192,6 @@ fun SettingsScreen(nav: NavHostController) {
                 }
                 Text("حجم خط المصحف في وضع النص: ${ar((c.prefs.textScale * 100).toInt())}٪", fontWeight = FontWeight.Bold)
                 Slider(c.prefs.textScale, { c.prefs.textScale = it }, valueRange = 0.8f..2.2f)
-                Text("طبعة مصحف المدينة", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(c.prefs.mushafEdition == 2, { if (c.prefs.mushafEdition != 2) editionConfirm = 2 }, label = { Text("الطبعة الحديثة (مجمع الملك فهد)") })
-                    FilterChip(c.prefs.mushafEdition == 1, { if (c.prefs.mushafEdition != 1) editionConfirm = 1 }, label = { Text("طبعة ١٤٠٥هـ") })
-                }
-                Text("الطبعتان ٦٠٤ صفحات وتختلفان في بداية ١٩ صفحة في الأجزاء الأخيرة. اختر الطبعة التي تحفظ منها.", fontSize = 12.sp)
             }
             SectionCard {
                 Text("التنبيهات الدقيقة", style = MaterialTheme.typography.titleMedium)
@@ -213,15 +201,6 @@ fun SettingsScreen(nav: NavHostController) {
         }
     }
     if (addJuz) AddPagesDialog(onDismiss = { addJuz = false }) { pages -> addJuz = false; launch { c.repo.addPriorPages(p.id, pages) } }
-    editionConfirm?.let { ed ->
-        AlertDialog(
-            onDismissRequest = { editionConfirm = null },
-            title = { Text("تغيير طبعة المصحف") },
-            text = { Text("ستُعرض الصفحات حسب الطبعة المختارة. أرقام الصفحات المحفوظة تبقى كما هي.") },
-            confirmButton = { TextButton(onClick = { editionConfirm = null; c.prefs.mushafEdition = ed }) { Text("تغيير") } },
-            dismissButton = { TextButton(onClick = { editionConfirm = null }) { Text("إلغاء") } },
-        )
-    }
     if (about) AlertDialog(
         onDismissRequest = { about = false },
         title = { Text("الحصون الخمسة") },

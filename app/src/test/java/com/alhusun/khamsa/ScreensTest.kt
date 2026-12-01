@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -182,6 +183,46 @@ class ScreensTest {
         rule.activityRule.scenario.recreate()
         waitText("اليوم ")
         org.junit.Assert.assertEquals(1, status(TaskType.NEW_MEMO))
+    }
+
+    @Test fun mushafEditionsAndReciterLibrary() {
+        waitText("اليوم ")
+        val app: HusunApp = androidx.test.core.app.ApplicationProvider.getApplicationContext()
+        tab("المصحف")
+        waitText("الجزء ١")
+        rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("المصاحف والقرّاء")).onFirst().performClick()
+        waitText("مصحف التجويد الملوّن")
+        shot("27_library_editions")
+        rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("اختيار مصحف التجويد الملوّن")).onFirst().performScrollTo().performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals(3, app.container.prefs.mushafEdition)
+        // Reciters: search, open details, make default.
+        rule.onAllNodesWithText("القرّاء").onFirst().performClick()
+        waitText("سور كاملة")
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("الحصري")
+        rule.waitForIdle()
+        shot("28_library_reciters_search")
+        rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("القارئ محمود خليل الحصري (مرتل) 128kbps")).onFirst().performScrollTo().performClick()
+        waitText("اجعله القارئ الافتراضي")
+        shot("29_reciter_detail")
+        rule.onAllNodesWithText("اجعله القارئ الافتراضي").onFirst().performClick()
+        var n = 0
+        while (runBlocking { app.container.repo.activeProfile()!!.reciter } != "Husary_128kbps" && n++ < 100) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(50)
+        }
+        org.junit.Assert.assertEquals("Husary_128kbps", runBlocking { app.container.repo.activeProfile()!!.reciter })
+        // Both choices persist after reopening; the Mushaf shows the tajweed edition.
+        rule.activityRule.scenario.recreate()
+        // The restored details screen shows the saved default.
+        waitText("هذا هو القارئ الافتراضي")
+        // Back to the Mushaf (details → library → Mushaf), which now shows the tajweed edition.
+        repeat(2) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+        org.junit.Assert.assertEquals(3, app.container.prefs.mushafEdition)
+        org.junit.Assert.assertEquals("Husary_128kbps", runBlocking { app.container.repo.activeProfile()!!.reciter })
+        waitText("دليل ألوان التجويد")
+        rule.onAllNodesWithText("دليل ألوان التجويد").onFirst().performClick()
+        waitText("إقلاب")
+        shot("30_mushaf_tajweed")
     }
 
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onNodeWithContentDescriptionSafe(desc: String) {

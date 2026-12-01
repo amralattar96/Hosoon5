@@ -6,3 +6,8 @@ Page/line layout: Madinah Mushaf, 604 pages x 15 lines.
 Surah names / revelation type: Tanzil Quran metadata v1.0 (CC BY 3.0, tanzil.net).
 ayat.tsv columns: sura|ayah|page_v2|page_v1|juz|rub_el_hizb|text
 layout columns: page|line|kind|content  (W = words "sura:ayah:w1 w2 ...;...", H = surah header, B = basmala)
+tajweed.tsv = Uthmani text with tajweed-rule markup (Quran.com API v4 text_uthmani_tajweed, from Tanzil/QUL);
+  markup: \x01 + rule letter (A..Q) ... \x02, rules listed in quran/Editions.kt. Rendered with Amiri Quran (OFL).
+imlaei.tsv = simplified (imla'i) Arabic spelling (Quran.com API v4 text_imlaei).
+Reciters: assets/reciters_everyayah.json (everyayah.com per-ayah recitations, public),
+  assets/reciters_mp3quran.json (mp3quran.net public API v3 reciters list; audio streamed from their servers).
