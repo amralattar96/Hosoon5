@@ -186,6 +186,21 @@ interface TestDao {
 }
 
 @Dao
+interface TestSessionDao {
+    @Insert
+    suspend fun insert(s: TestSessionEntity): Long
+
+    @Query("SELECT * FROM test_sessions WHERE profileId = :pid ORDER BY id DESC")
+    fun observe(pid: Long): Flow<List<TestSessionEntity>>
+
+    @Query("SELECT * FROM test_sessions WHERE profileId = :pid ORDER BY id")
+    suspend fun all(pid: Long): List<TestSessionEntity>
+
+    @Query("DELETE FROM test_sessions WHERE profileId = :pid")
+    suspend fun deleteForProfile(pid: Long)
+}
+
+@Dao
 interface HalaqaDao {
     @Query("SELECT * FROM halaqa_circles WHERE profileId = :pid ORDER BY createdAt")
     fun observeCircles(pid: Long): Flow<List<CircleEntity>>
@@ -228,6 +243,7 @@ interface HalaqaDao {
 @Dao
 interface ResetDao {
     @Query("DELETE FROM fortress_alarms") suspend fun fortressAlarms()
+    @Query("DELETE FROM test_sessions") suspend fun testSessions()
     @Query("DELETE FROM halaqa_entries") suspend fun entries()
     @Query("DELETE FROM halaqa_circles") suspend fun circles()
     @Query("DELETE FROM test_results") suspend fun tests()
@@ -238,16 +254,16 @@ interface ResetDao {
     @Query("DELETE FROM memorized_pages") suspend fun memorized()
     @Query("DELETE FROM profiles") suspend fun profiles()
 
-    suspend fun all() { fortressAlarms(); entries(); circles(); tests(); recordings(); badges(); taskTimes(); tasks(); memorized(); profiles() }
+    suspend fun all() { testSessions(); fortressAlarms(); entries(); circles(); tests(); recordings(); badges(); taskTimes(); tasks(); memorized(); profiles() }
 }
 
 @Database(
     entities = [
         ProfileEntity::class, MemorizedPageEntity::class, TaskEntity::class, TaskTimeEntity::class,
         BadgeEntity::class, RecordingEntity::class, TestResultEntity::class, CircleEntity::class, CircleEntryEntity::class,
-        FortressAlarmEntity::class,
+        FortressAlarmEntity::class, TestSessionEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -261,6 +277,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun halaqa(): HalaqaDao
     abstract fun reset(): ResetDao
     abstract fun fortressAlarms(): FortressAlarmDao
+    abstract fun testSessions(): TestSessionDao
 
     companion object {
         /**
@@ -292,7 +309,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /** v3 → v4: random-test session history. */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `test_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileId` INTEGER NOT NULL, " +
+                        "`date` INTEGER NOT NULL, `mode` INTEGER NOT NULL, `score` INTEGER NOT NULL, `questions` INTEGER NOT NULL, " +
+                        "`correct` INTEGER NOT NULL, `mistakes` TEXT NOT NULL, `weakPages` TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_test_sessions_profileId` ON `test_sessions` (`profileId`)")
+            }
+        }
+
+        val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "husun.db")

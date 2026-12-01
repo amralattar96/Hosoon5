@@ -82,6 +82,10 @@ class Prefs(context: Context) {
     var lastSeenRelease: String
         get() = sp.getString("lastSeenRelease", "") ?: ""
         set(v) { sp.edit().putString("lastSeenRelease", v).apply(); bump() }
+    /** The student agreed to use the system speech service when no on-device recognizer exists. */
+    var allowSystemSpeech: Boolean
+        get() = sp.getBoolean("allowSystemSpeech", false)
+        set(v) { sp.edit().putBoolean("allowSystemSpeech", v).apply(); bump() }
     var autoSync: Boolean
         get() = sp.getBoolean("autoSync", true)
         set(v) { sp.edit().putBoolean("autoSync", v).apply(); bump() }

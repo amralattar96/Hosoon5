@@ -118,6 +118,7 @@ class HusunRepository(
         db.profiles().delete(id)
         db.memorized().deleteAll(id)
         db.fortressAlarms().deleteForProfile(id)
+        db.testSessions().deleteForProfile(id)
         db.halaqa().circles(id).forEach { db.halaqa().deleteEntries(it.id); db.halaqa().deleteCircle(it.id) }
         if (prefs.activeProfile == id) prefs.activeProfile = db.profiles().all().firstOrNull()?.id ?: 0
     }
@@ -498,6 +499,21 @@ class HusunRepository(
         db.tests().insert(TestResultEntity(profileId = pid, date = today().toEpochDay(), sura = sura, ayah = ayah, page = page, correct = correct))
 
     fun observeTests(pid: Long) = db.tests().observe(pid)
+    fun observeTestSessions(pid: Long) = db.testSessions().observe(pid)
+
+    /**
+     * Saves a finished random test. Memorized pages with mistakes are added to the weak-pages list
+     * (pages already weak stay as they are). Returns the pages newly marked weak.
+     */
+    suspend fun saveTestSession(s: TestSessionEntity, pagesWithMistakes: Set<Int>): List<Int> {
+        val added = ArrayList<Int>()
+        for (page in pagesWithMistakes.sorted()) {
+            val m = db.memorized().get(s.profileId, page) ?: continue
+            if (m.rating != Rating.WEAK) { setRating(s.profileId, page, Rating.WEAK); added += page }
+        }
+        db.testSessions().insert(s.copy(weakPages = pagesWithMistakes.sorted().joinToString(",")))
+        return added
+    }
     fun observeRecordings(pid: Long) = db.recordings().observe(pid)
 
     suspend fun addRecording(r: RecordingEntity) = db.recordings().insert(r)

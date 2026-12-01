@@ -62,6 +62,7 @@ class MigrationTest {
             assertEquals((3..30).toList(), room.memorized().all(7).map { it.page })
             assertEquals(listOf("juz_1"), room.badges().all(7).map { it.badgeId })
             assertEquals(emptyList<Any>(), room.fortressAlarms().forProfile(7)) // v3 table exists
+            assertEquals(emptyList<Any>(), room.testSessions().all(7)) // v4 table exists
         }
         room.close()
     }

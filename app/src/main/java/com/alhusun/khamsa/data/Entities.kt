@@ -178,6 +178,24 @@ data class TestResultEntity(
     val correct: Boolean,
 )
 
+/** v4: one random-test session (score, mistakes and the pages that had mistakes). */
+@Serializable
+@Entity(tableName = "test_sessions", indices = [Index(value = ["profileId"])])
+data class TestSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val date: Long,
+    /** 1 recite-and-check, 2 complete the verse, 3 choose the next verse, 4 hide and recall */
+    val mode: Int,
+    val score: Int,
+    val questions: Int,
+    val correct: Int,
+    /** mistakes, one per line ("البقرة ٥: نستعين ← نستغفر") */
+    val mistakes: String,
+    /** comma-separated pages that had mistakes (added to the weak list) */
+    val weakPages: String,
+)
+
 @Serializable
 @Entity(tableName = "halaqa_circles")
 data class CircleEntity(
