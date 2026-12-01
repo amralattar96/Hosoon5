@@ -1,15 +1,13 @@
 name: Release
 
-# Push a tag like v1.1.0 (matching versionName in app/build.gradle.kts) to build the APK and
-# publish a GitHub Release with the notes of that version from app/src/main/assets/changelog.json.
+# Publishes a GitHub Release (tag v<versionName>) with the APK and the notes of that version from
+# app/src/main/assets/changelog.json. Runs when main receives a version that has no release yet,
+# when a v* tag is pushed, or manually.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag to release (e.g. v1.1.0)'
-        required: true
 
 permissions:
   contents: write
@@ -18,8 +16,6 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -30,19 +26,29 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Check the tag matches the app version
+      - name: Version and whether it is already released
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          test "v$VERSION" = "$TAG" || { echo "Tag $TAG does not match versionName $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          if [ "${{ github.ref_type }}" = "tag" ] && [ "${{ github.ref_name }}" != "v$VERSION" ]; then
+            echo "Tag ${{ github.ref_name }} does not match versionName $VERSION"; exit 1
+          fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Tests
+        if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
         run: ./gradlew :app:testDebugUnitTest --console=plain
 
       - name: Build release APK
+        if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
         run: ./gradlew :app:assembleRelease --console=plain
 
       - name: Release notes from the in-app changelog
+        if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
         run: |
           python3 - <<'PY'
           import json, os
@@ -57,6 +63,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "AlHusunAlKhamsa-$VERSION.apk"
 
       - name: Publish GitHub Release
+        if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
