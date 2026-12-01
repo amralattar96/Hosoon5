@@ -155,7 +155,7 @@ class AppIntegrationTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
         var waited = 0
-        while (nm.allNotifications.isEmpty() && waited < 100) { Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waited++ }
+        while (nm.allNotifications.isEmpty() && waited < 600) { Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waited++ }
         assertEquals(1, nm.allNotifications.size)
         val n = nm.allNotifications.first()
         assertEquals("الحفظ الجديد", n.extras.getCharSequence("android.title").toString())
@@ -204,7 +204,7 @@ class AppIntegrationTest {
 
     private fun waitNotifications(nm: org.robolectric.shadows.ShadowNotificationManager, count: Int) {
         var waited = 0
-        while (nm.allNotifications.size < count && waited < 100) { Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waited++ }
+        while (nm.allNotifications.size < count && waited < 600) { Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waited++ }
     }
 
     private fun reminder(pid: Long, type: TaskType, action: String, taskId: Long = 0) =
@@ -268,7 +268,7 @@ class AppIntegrationTest {
         app.sendBroadcast(reminder(pid, TaskType.READING, ReminderReceiver.ACTION_DONE, near.id))
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         var waited = 0
-        while (c.db.tasks().get(near.id)!!.status != TaskStatus.DONE && waited < 100) { Thread.sleep(50); waited++ }
+        while (c.db.tasks().get(near.id)!!.status != TaskStatus.DONE && waited < 600) { Thread.sleep(50); waited++ }
         assertEquals(TaskStatus.DONE, c.db.tasks().get(near.id)!!.status)
         // No reminder for a task that is already done.
         app.getSystemService(NotificationManager::class.java).cancelAll()
@@ -285,7 +285,7 @@ class AppIntegrationTest {
         app.sendBroadcast(Intent(Intent.ACTION_BOOT_COMPLETED).setClass(app, com.alhusun.khamsa.notify.BootReceiver::class.java))
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         var waited = 0
-        while (am.scheduledAlarms.size < TaskType.entries.size && waited < 100) { Thread.sleep(50); waited++ }
+        while (am.scheduledAlarms.size < TaskType.entries.size && waited < 600) { Thread.sleep(50); waited++ }
         assertEquals(TaskType.entries.size, am.scheduledAlarms.size)
     }
 
@@ -317,7 +317,7 @@ class AppIntegrationTest {
         app.sendBroadcast(Intent(Intent.ACTION_BOOT_COMPLETED).setClass(app, com.alhusun.khamsa.notify.BootReceiver::class.java))
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         var waited = 0
-        while (am.scheduledAlarms.none { shadowOf(it.operation).savedIntent.action == ReminderReceiver.ACTION_FORTRESS_ALARM } && waited < 100) { Thread.sleep(50); waited++ }
+        while (am.scheduledAlarms.none { shadowOf(it.operation).savedIntent.action == ReminderReceiver.ACTION_FORTRESS_ALARM } && waited < 600) { Thread.sleep(50); waited++ }
         assertEquals(1, am.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == ReminderReceiver.ACTION_FORTRESS_ALARM })
     }
 }

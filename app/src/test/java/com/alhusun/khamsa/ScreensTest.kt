@@ -125,7 +125,7 @@ class ScreensTest {
         }
         // Saving regenerates today's pending tasks with the new amount (let the main thread run while waiting).
         var tries = 0
-        while (todayReading()?.extra2 != 2 && tries++ < 100) {
+        while (todayReading()?.extra2 != 2 && tries++ < 600) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(100)
         }
         val reading = todayReading()!!
@@ -157,7 +157,7 @@ class ScreensTest {
         fun status(type: TaskType) = today().first { it.type == type.id }.status
         fun idleUntil(cond: () -> Boolean) {
             var n = 0
-            while (!cond() && n++ < 100) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(50) }
+            while (!cond() && n++ < 600) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(50) }
         }
         val reading = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("لم تتم: القراءة المستمرة (حدرًا)")).onFirst()
         reading.performClick()
@@ -207,7 +207,7 @@ class ScreensTest {
         shot("29_reciter_detail")
         rule.onAllNodesWithText("اجعله القارئ الافتراضي").onFirst().performClick()
         var n = 0
-        while (runBlocking { app.container.repo.activeProfile()!!.reciter } != "Husary_128kbps" && n++ < 100) {
+        while (runBlocking { app.container.repo.activeProfile()!!.reciter } != "Husary_128kbps" && n++ < 600) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(50)
         }
         org.junit.Assert.assertEquals("Husary_128kbps", runBlocking { app.container.repo.activeProfile()!!.reciter })

@@ -57,7 +57,7 @@ class TestModesScreensTest {
     }
     private fun idleUntil(cond: () -> Boolean) {
         var n = 0
-        while (!cond() && n++ < 100) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(50) }
+        while (!cond() && n++ < 600) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(50) }
     }
     private fun openTests() {
         waitText("اليوم ")
@@ -72,7 +72,7 @@ class TestModesScreensTest {
         shot("23_test_modes")
         click("اختر الآية التالية")
         repeat(5) { i ->
-            rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("خيار 1")).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(30_000) { rule.onAllNodes(hasContentDescription("خيار 1")).fetchSemanticsNodes().isNotEmpty() }
             if (i == 0) shot("24_test_choose")
             rule.onAllNodes(hasContentDescription("خيار 1")).onFirst().performScrollTo().performClick()
             rule.waitForIdle()

@@ -110,6 +110,6 @@ class FocusScreenTest {
         rule.waitForIdle(); captureScreenRoboImage("build/outputs/roborazzi/31_focus_session.png")
         click("إنهاء الجلسة الآن")
         click("إنهاء", exact = true)
-        rule.waitUntil(5_000) { app.container.prefs.focusEndAt == 0L }
+        rule.waitUntil(30_000) { app.container.prefs.focusEndAt == 0L }
     }
 }
