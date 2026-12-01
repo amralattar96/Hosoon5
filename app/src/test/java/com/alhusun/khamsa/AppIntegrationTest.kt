@@ -288,4 +288,36 @@ class AppIntegrationTest {
         while (am.scheduledAlarms.size < TaskType.entries.size && waited < 100) { Thread.sleep(50); waited++ }
         assertEquals(TaskType.entries.size, am.scheduledAlarms.size)
     }
+
+    @Test fun perFortressAlarmFiresAndOpensThatFortressTask() = runBlocking {
+        val pid = newProfile()
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        c.repo.ensureDay(pid)
+        c.db.fortressAlarms().upsert(com.alhusun.khamsa.data.FortressAlarmEntity(pid, 5, 6 * 60, "الحفظ الجديد بعد الفجر", true))
+        c.db.fortressAlarms().upsert(com.alhusun.khamsa.data.FortressAlarmEntity(pid, 3, 17 * 60, "البعيد", false))
+        c.scheduler.rescheduleAll()
+        val am = shadowOf(app.getSystemService(AlarmManager::class.java))
+        val fortressAlarms = am.scheduledAlarms.filter { shadowOf(it.operation).savedIntent.action == ReminderReceiver.ACTION_FORTRESS_ALARM }
+        assertEquals(1, fortressAlarms.size) // disabled alarm is not scheduled
+        val trigger = java.time.Instant.ofEpochMilli(fortressAlarms[0].triggerAtTime).atZone(java.time.ZoneId.systemDefault())
+        assertEquals(6, trigger.hour); assertEquals(0, trigger.minute)
+        // Fire it: notification with the student's label, opening Fortress 5's task.
+        app.sendBroadcast(shadowOf(fortressAlarms[0].operation).savedIntent)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
+        waitNotifications(nm, 1)
+        val n = nm.allNotifications.first()
+        assertEquals("الحفظ الجديد بعد الفجر", n.extras.getCharSequence("android.title").toString())
+        val open = shadowOf(n.contentIntent).savedIntent
+        assertEquals(5, open.getIntExtra(MainActivity.EXTRA_FORTRESS, 0))
+        val memo = c.repo.ensureDay(pid).first { it.type == TaskType.NEW_MEMO.id }
+        assertEquals(memo.id, open.getLongExtra(MainActivity.EXTRA_TASK_ID, 0))
+        // Survives a restart: the boot receiver re-arms it.
+        am.scheduledAlarms.toList().forEach { am.getNextScheduledAlarm() }
+        app.sendBroadcast(Intent(Intent.ACTION_BOOT_COMPLETED).setClass(app, com.alhusun.khamsa.notify.BootReceiver::class.java))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        var waited = 0
+        while (am.scheduledAlarms.none { shadowOf(it.operation).savedIntent.action == ReminderReceiver.ACTION_FORTRESS_ALARM } && waited < 100) { Thread.sleep(50); waited++ }
+        assertEquals(1, am.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == ReminderReceiver.ACTION_FORTRESS_ALARM })
+    }
 }

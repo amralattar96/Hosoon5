@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AlarmOn
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
@@ -126,6 +127,7 @@ fun MoreScreen(nav: NavHostController) {
             MenuItem(Icons.Filled.Groups, "الحلقة") { nav.navigate("halaqa") }
             MenuItem(Icons.Filled.Share, "مشاركة تقرير أسبوعي مع المعلّم أو الوالدين") { launch { Sharing.shareText(context, Sharing.weeklyReport(c.repo, p.id)) } }
             HorizontalDivider()
+            MenuItem(Icons.Filled.AlarmOn, "منبّهات الحصون") { nav.navigate("fortress_alarms") }
             MenuItem(Icons.Filled.Alarm, "مواعيد المهام والتنبيهات") { nav.navigate("times") }
             MenuItem(Icons.Filled.CloudDownload, "تنزيل التلاوات للاستماع دون اتصال") { nav.navigate("downloads") }
             MenuItem(Icons.Filled.People, "الطلاب (ملفات متعددة)") { nav.navigate("profiles") }

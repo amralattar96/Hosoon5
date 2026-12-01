@@ -79,7 +79,46 @@ class ReminderScheduler(private val context: Context, private val db: AppDatabas
         val planned = plannedAlarms()
         for (p in db.profiles().all()) for (type in TaskType.entries) cancel(p.id, type.id, followUp = false)
         for (pl in planned) set(pl.at.toInstant().toEpochMilli(), pl.profile.id, pl.time.type, followUp = false)
+        rescheduleFortressAlarms()
     }
+
+    /** Next trigger of a fortress alarm at its exact time (today if still ahead, else tomorrow). */
+    fun nextFortressTrigger(minuteOfDay: Int, now: ZonedDateTime = ZonedDateTime.now()): ZonedDateTime {
+        val today = now.toLocalDate().atStartOfDay(ZoneId.systemDefault()).plusMinutes(minuteOfDay.toLong())
+        return if (today.isAfter(now.plusSeconds(30))) today else now.toLocalDate().plusDays(1).atStartOfDay(ZoneId.systemDefault()).plusMinutes(minuteOfDay.toLong())
+    }
+
+    /** Per-fortress alarms set by the student (M10): exact time, independent of the task reminders. */
+    suspend fun rescheduleFortressAlarms() {
+        for (p in db.profiles().all()) {
+            val alarms = db.fortressAlarms().forProfile(p.id).associateBy { it.fortress }
+            for (f in 1..5) {
+                val pi = fortressIntent(p.id, f, PendingIntent.FLAG_NO_CREATE)
+                if (pi != null) { am.cancel(pi); pi.cancel() }
+                val a = alarms[f] ?: continue
+                if (!a.enabled) continue
+                val at = nextFortressTrigger(a.minuteOfDay).toInstant().toEpochMilli()
+                val intent = fortressIntent(p.id, f, PendingIntent.FLAG_UPDATE_CURRENT) ?: continue
+                try {
+                    if (canExact()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+                    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+                } catch (_: SecurityException) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+                }
+            }
+        }
+    }
+
+    private fun fortressIntent(pid: Long, fortress: Int, flags: Int): PendingIntent? =
+        PendingIntent.getBroadcast(
+            context, 500_000 + (pid * 8 + fortress).toInt(),
+            Intent(context, ReminderReceiver::class.java).apply {
+                action = ReminderReceiver.ACTION_FORTRESS_ALARM
+                putExtra(ReminderReceiver.EXTRA_PROFILE, pid)
+                putExtra(ReminderReceiver.EXTRA_FORTRESS, fortress)
+            },
+            flags or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     fun scheduleFollowUp(pid: Long, type: Int, atMillis: Long) = set(atMillis, pid, type, followUp = true)
 

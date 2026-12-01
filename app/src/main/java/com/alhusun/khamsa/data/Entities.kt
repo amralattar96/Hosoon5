@@ -134,6 +134,18 @@ data class TaskTimeEntity(
     val alarmStyle: Boolean = false,
 )
 
+/** v3: a student's own alarm for completing a specific fortress (e.g. 6:00 AM for Fortress 5). */
+@Serializable
+@Entity(tableName = "fortress_alarms", primaryKeys = ["profileId", "fortress"])
+data class FortressAlarmEntity(
+    val profileId: Long,
+    /** 1..5 */
+    val fortress: Int,
+    val minuteOfDay: Int,
+    val label: String,
+    val enabled: Boolean = true,
+)
+
 @Serializable
 @Entity(tableName = "badges", primaryKeys = ["profileId", "badgeId"])
 data class BadgeEntity(

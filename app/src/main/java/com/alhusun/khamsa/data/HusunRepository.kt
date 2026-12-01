@@ -117,6 +117,7 @@ class HusunRepository(
         db.recordings().all(id).forEach { File(recordingsDir(id), it.fileName).delete() }
         db.profiles().delete(id)
         db.memorized().deleteAll(id)
+        db.fortressAlarms().deleteForProfile(id)
         db.halaqa().circles(id).forEach { db.halaqa().deleteEntries(it.id); db.halaqa().deleteCircle(it.id) }
         if (prefs.activeProfile == id) prefs.activeProfile = db.profiles().all().firstOrNull()?.id ?: 0
     }

@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_PROFILE_ID = "profileId"
+        const val EXTRA_FORTRESS = "fortress"
     }
 
     /** Task to open when launched from a reminder notification. */

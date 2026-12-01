@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.alhusun.khamsa.container
 import com.alhusun.khamsa.data.TaskStatus
+import com.alhusun.khamsa.domain.TaskType
 import com.alhusun.khamsa.work.MaintenanceWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,8 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_FOLLOW_UP = "com.alhusun.khamsa.FOLLOW_UP"
         const val ACTION_DONE = "com.alhusun.khamsa.DONE"
         const val ACTION_SNOOZE = "com.alhusun.khamsa.SNOOZE"
+        const val ACTION_FORTRESS_ALARM = "com.alhusun.khamsa.FORTRESS_ALARM"
+        const val EXTRA_FORTRESS = "fortress"
         const val EXTRA_PROFILE = "pid"
         const val EXTRA_TYPE = "type"
         const val EXTRA_TASK = "task"
@@ -38,6 +41,17 @@ class ReminderReceiver : BroadcastReceiver() {
                     ACTION_SNOOZE -> {
                         Notifications.cancel(context, pid, type)
                         app.scheduler.scheduleFollowUp(pid, type, System.currentTimeMillis() + 10 * 60_000L)
+                    }
+                    ACTION_FORTRESS_ALARM -> {
+                        val fortress = intent.getIntExtra(EXTRA_FORTRESS, 0)
+                        val profile = app.repo.profile(pid)
+                        val alarm = app.db.fortressAlarms().get(pid, fortress)
+                        if (profile != null && alarm != null && alarm.enabled) {
+                            val pending = app.repo.ensureDay(pid).filter { TaskType.of(it.type).fortress == fortress && it.status == TaskStatus.PENDING }
+                            // Only remind while this fortress still has work today.
+                            if (pending.isNotEmpty()) Notifications.showFortressAlarm(context, profile, alarm, pending, app.quran(), app.db.profiles().all().size > 1)
+                        }
+                        app.scheduler.rescheduleFortressAlarms()
                     }
                     ACTION_REMIND, ACTION_FOLLOW_UP -> {
                         val followUp = intent.action == ACTION_FOLLOW_UP

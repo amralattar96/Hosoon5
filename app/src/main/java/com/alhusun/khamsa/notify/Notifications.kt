@@ -98,6 +98,38 @@ object Notifications {
         }
     }
 
+    /** The student's own alarm for a fortress; tapping opens that fortress's first pending task. */
+    fun showFortressAlarm(context: Context, profile: ProfileEntity, alarm: com.alhusun.khamsa.data.FortressAlarmEntity,
+                          pending: List<TaskEntity>, q: QuranData, multipleProfiles: Boolean) {
+        if (!canPost(context)) return
+        val id = 2000 + (profile.id * 8 + alarm.fortress).toInt()
+        val open = PendingIntent.getActivity(
+            context, id,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_PROFILE_ID, profile.id)
+                putExtra(MainActivity.EXTRA_FORTRESS, alarm.fortress)
+                pending.firstOrNull()?.let { putExtra(MainActivity.EXTRA_TASK_ID, it.id) }
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val who = if (multipleProfiles) " (${profile.name})" else ""
+        val title = alarm.label.ifBlank { com.alhusun.khamsa.domain.FORTRESS_NAMES[alarm.fortress]!! } + who
+        val text = pending.joinToString("\n") { TaskType.of(it.type).title + ": " + taskText(q, it) }
+        val n = NotificationCompat.Builder(context, CH_ALARMS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setColor(0xFF1B6B52.toInt())
+            .build()
+        try { NotificationManagerCompat.from(context).notify(id, n) } catch (_: SecurityException) {}
+    }
+
     private fun actionIntent(context: Context, action: String, pid: Long, task: TaskEntity): PendingIntent =
         PendingIntent.getBroadcast(
             context, (notificationId(pid, task.type) * 4 + action.length) ,

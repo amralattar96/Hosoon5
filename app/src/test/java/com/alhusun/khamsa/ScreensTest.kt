@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alhusun.khamsa.data.ProfileEntity
@@ -93,7 +94,7 @@ class ScreensTest {
     @Test fun settingsHasNoFirstTubeDayOption() {
         waitText("اليوم ")
         tab("المزيد")
-        rule.onAllNodesWithText("الإعدادات").onFirst().performClick()
+        rule.onAllNodesWithText("الإعدادات").onFirst().performScrollTo().performClick()
         waitText("المظهر")
         shot("19_settings")
         org.junit.Assert.assertEquals(0, rule.onAllNodesWithText("الأنبوب الأول", substring = true).fetchSemanticsNodes().size)
@@ -103,12 +104,12 @@ class ScreensTest {
         waitText("اليوم ")
         // Nothing about portions or speed remains in Settings.
         tab("المزيد")
-        rule.onAllNodesWithText("الإعدادات").onFirst().performClick()
+        rule.onAllNodesWithText("الإعدادات").onFirst().performScrollTo().performClick()
         waitText("المظهر")
         for (t in listOf("سرعة الحفظ", "القراءة المستمرة", "مراجعة القريب")) org.junit.Assert.assertEquals(t, 0, rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().size)
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         waitText("تعديل الأوراد")
-        rule.onAllNodesWithText("تعديل الأوراد").onFirst().performClick()
+        rule.onAllNodesWithText("تعديل الأوراد").onFirst().performScrollTo().performClick()
         waitText("المعاينة")
         shot("20_portions")
         // Fortress 1 from 2 juz to 1 juz.
@@ -134,7 +135,7 @@ class ScreensTest {
         tab("المزيد")
         waitText("التحديثات")
         org.junit.Assert.assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تحديث جديد")).fetchSemanticsNodes().size)
-        rule.onAllNodesWithText("التحديثات").onFirst().performClick()
+        rule.onAllNodesWithText("التحديثات").onFirst().performScrollTo().performClick()
         waitText("الإصدار ١.١.٠")
         shot("21_updates")
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
