@@ -25,6 +25,20 @@ example in the book (pages 5, 21, 27, 61, 62, 81 — see `PlanEngineTest`). Afte
 (15 juz), the book gives no further rule; the app keeps 40 pages/day of far review by rotating through all far
 pages.
 
+## Features (v1.1.0)
+
+- Opens directly on today's plan (no intro); defaults: Madinah Mushaf, Sheikh Al-Minshawi
+- **تعديل الأوراد** (More): editable daily portion for each fortress; plan, timers and finish date follow
+- **الجدول**: interactive table — tick/untick tasks for today and earlier days; weekly/monthly/juz plans
+- **المصاحف والقرّاء** (Mushaf top bar): 4 editions (Madinah current & 1405H, colour tajweed, imla'i) and
+  300+ reciters (everyayah.com per-ayah, mp3quran.net full surahs) with search, details, playback, downloads
+- **الاختبار العشوائي**: recite-and-check (on-device speech recognition when available), complete the
+  verse, choose the next verse, hide-and-recall; weak pages added automatically; history per student
+- **منبّهات الحصون**: own alarm per fortress (exact, survives reboot, opens the fortress's task)
+- **وضع التركيز**: locks distracting apps during a session (Accessibility Service; essentials never locked)
+- **التحديثات**: in-app changelog (assets/changelog.json) with a 'new' badge
+- Database migrations v1→v4 keep all existing progress (tested on a real v1 database)
+
 ## Quran data
 
 `app/src/main/assets/quran/` — KFGQPC Hafs Uthmani text with the exact 15-line page layout of the Madinah Mushaf
