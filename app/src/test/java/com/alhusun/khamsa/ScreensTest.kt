@@ -76,6 +76,8 @@ class ScreensTest {
 
         tab("الجدول")
         waitText("الختم المتوقع")
+        shot("05a_plan_today_table")
+        tab("أسبوعي")
         shot("05_plan_weekly")
         tab("شهري")
         shot("06_plan_monthly")
@@ -142,6 +144,44 @@ class ScreensTest {
         waitText("الإعدادات")
         rule.waitForIdle()
         org.junit.Assert.assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تحديث جديد")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun scheduleTableIsInteractive() {
+        waitText("اليوم ")
+        tab("الجدول")
+        waitText("إنجاز اليوم")
+        val app: HusunApp = androidx.test.core.app.ApplicationProvider.getApplicationContext()
+        val pid = runBlocking { app.container.repo.activeProfile()!!.id }
+        fun today() = runBlocking { app.container.db.tasks().day(pid, LocalDate.now().toEpochDay()) }
+        fun status(type: TaskType) = today().first { it.type == type.id }.status
+        fun idleUntil(cond: () -> Boolean) {
+            var n = 0
+            while (!cond() && n++ < 100) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(50) }
+        }
+        val reading = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("لم تتم: القراءة المستمرة (حدرًا)")).onFirst()
+        reading.performClick()
+        idleUntil { status(TaskType.READING) == 1 }
+        org.junit.Assert.assertEquals(1, status(TaskType.READING))
+        waitText("إنجاز اليوم: ١ من")
+        shot("22_table_checked")
+        // Untick reverses it.
+        rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تمّت: القراءة المستمرة (حدرًا)")).onFirst().performClick()
+        idleUntil { status(TaskType.READING) == 0 }
+        org.junit.Assert.assertEquals(0, status(TaskType.READING))
+        // New memorization asks for the self-rating, then the page is memorized and the streak counts today.
+        val before = runBlocking { app.container.db.memorized().all(pid).size }
+        rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("لم تتم: الحفظ الجديد")).onFirst().performScrollTo().performClick()
+        waitText("كيف كان حفظك")
+        rule.onAllNodesWithText("متقنة").onFirst().performClick()
+        idleUntil { runBlocking { app.container.db.memorized().all(pid).size } == before + 1 }
+        org.junit.Assert.assertEquals(1, status(TaskType.NEW_MEMO))
+        org.junit.Assert.assertEquals(before + 1, runBlocking { app.container.db.memorized().all(pid).size })
+        val streak = runBlocking { app.container.repo.streaks(pid).first }
+        org.junit.Assert.assertTrue(streak >= 1)
+        // Persists after reopening the app.
+        rule.activityRule.scenario.recreate()
+        waitText("اليوم ")
+        org.junit.Assert.assertEquals(1, status(TaskType.NEW_MEMO))
     }
 
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onNodeWithContentDescriptionSafe(desc: String) {

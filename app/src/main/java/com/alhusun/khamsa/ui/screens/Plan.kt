@@ -44,6 +44,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.alhusun.khamsa.ui.rememberLaunch
+import com.alhusun.khamsa.ui.Pill
+import com.alhusun.khamsa.ui.LocalCelebrate
+import com.alhusun.khamsa.data.TaskEntity
 import com.alhusun.khamsa.data.DayStat
 import com.alhusun.khamsa.data.HusunRepository
 import com.alhusun.khamsa.data.TaskStatus
@@ -85,6 +91,23 @@ fun PlanScreen(nav: NavHostController) {
     }
     var tab by remember { mutableIntStateOf(0) }
     var dayDetail by remember { mutableStateOf<PlanEngine.ProjectedDay?>(null) }
+    // Interactive table: tasks of today and earlier days are stored and can be ticked / unticked.
+    val weekStart = c.repo.weekStartFor(p)
+    val recent by remember(p.id, weekStart) { c.db.tasks().observeRange(p.id, weekStart.toEpochDay(), LocalDate.now().toEpochDay()) }.collectAsState(initial = emptyList())
+    var checkDay by remember { mutableStateOf<LocalDate?>(null) }
+    var rateTask by remember { mutableStateOf<TaskEntity?>(null) }
+    var streak by remember { mutableIntStateOf(0) }
+    val launch = rememberLaunch()
+    val celebrate = LocalCelebrate.current
+    LaunchedEffect(p.id, recent.count { it.status == TaskStatus.DONE }) { streak = c.repo.streaks(p.id).first }
+    val toggle: (TaskEntity) -> Unit = { t ->
+        when {
+            t.status == TaskStatus.DONE -> launch { c.repo.undoTask(t.id) }
+            t.status != TaskStatus.PENDING -> {}
+            t.type == TaskType.NEW_MEMO.id -> rateTask = t
+            else -> launch { celebrate(c.repo.completeTask(t.id)) }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("جدول الحفظ والمراجعة")
@@ -103,15 +126,33 @@ fun PlanScreen(nav: NavHostController) {
             }
         }
         TabRow(tab, Modifier.padding(top = 8.dp)) {
-            Tab(tab == 0, { tab = 0 }, text = { Text("أسبوعي") })
-            Tab(tab == 1, { tab = 1 }, text = { Text("شهري") })
-            Tab(tab == 2, { tab = 2 }, text = { Text("الأجزاء") })
+            Tab(tab == 0, { tab = 0 }, text = { Text("اليوم") })
+            Tab(tab == 1, { tab = 1 }, text = { Text("أسبوعي") })
+            Tab(tab == 2, { tab = 2 }, text = { Text("شهري") })
+            Tab(tab == 3, { tab = 3 }, text = { Text("الأجزاء") })
         }
+        val today = LocalDate.now()
         when (tab) {
-            0 -> WeeklyTable(q, proj.days, DayOfWeek.of(p.firstTubeDay)) { dayDetail = it }
-            1 -> MonthlyCalendar(proj.days, history, DayOfWeek.of(p.firstTubeDay)) { dayDetail = it }
+            0 -> LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { DayProgressHeader(todayTasks, streak) }
+                item { SectionCard { TaskChecklist(q, todayTasks, p, toggle) } }
+            }
+            1 -> WeeklyTable(q, proj.days, DayOfWeek.of(p.firstTubeDay), recent.filter { it.date < today.toEpochDay() }.groupBy { it.date }, p, toggle) { dayDetail = it }
+            2 -> MonthlyCalendar(proj.days, history, DayOfWeek.of(p.firstTubeDay), onStored = { checkDay = it }) { dayDetail = it }
             else -> JuzSchedule(q, proj.days, memorized?.map { it.page }?.toSet() ?: emptySet())
         }
+    }
+    checkDay?.let { date ->
+        val tasks by remember(date) { c.repo.observeDay(p.id, date) }.collectAsState(initial = emptyList())
+        AlertDialog(
+            onDismissRequest = { checkDay = null },
+            title = { Text("${Dates.dayName(date)} ${Dates.gregorian(date)}") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { TaskChecklist(q, tasks, p, toggle) } },
+            confirmButton = { TextButton(onClick = { checkDay = null }) { Text("إغلاق") } },
+        )
+    }
+    rateTask?.let { t ->
+        RatingDialog(onDismiss = { rateTask = null }) { r -> rateTask = null; launch { celebrate(c.repo.completeTask(t.id, r)) } }
     }
     dayDetail?.let { d ->
         AlertDialog(
@@ -145,11 +186,25 @@ private fun pagesText(units: List<MemoUnit>): String {
 }
 
 @Composable
-private fun WeeklyTable(q: QuranData, days: List<PlanEngine.ProjectedDay>, weekStart: DayOfWeek, onDay: (PlanEngine.ProjectedDay) -> Unit) {
+private fun WeeklyTable(
+    q: QuranData, days: List<PlanEngine.ProjectedDay>, weekStart: DayOfWeek,
+    pastDays: Map<Long, List<TaskEntity>>, p: com.alhusun.khamsa.data.ProfileEntity, onToggle: (TaskEntity) -> Unit,
+    onDay: (PlanEngine.ProjectedDay) -> Unit,
+) {
     val weeks = remember(days) { days.groupBy { it.date.with(TemporalAdjusters.previousOrSame(weekStart)) }.toList() }
     var expanded by remember { mutableStateOf(weeks.firstOrNull()?.first) }
     val hc = LocalHusunColors.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (pastDays.isNotEmpty()) item(key = "past") {
+            SectionCard {
+                Text("ما مضى من هذا الأسبوع — اضغط لتسجيل الإنجاز", fontWeight = FontWeight.Bold)
+                pastDays.toSortedMap().forEach { (d, tasks) ->
+                    val date = LocalDate.ofEpochDay(d)
+                    Text("${Dates.dayName(date)} ${Dates.short(date)}", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                    TaskChecklist(q, tasks, p, onToggle)
+                }
+            }
+        }
         items(weeks, key = { it.first.toEpochDay() }) { (ws, list) ->
             val newPages = list.flatMap { it.newUnits }.map { it.page }.distinct()
             SectionCard(Modifier.clickable { expanded = if (expanded == ws) null else ws }) {
@@ -184,7 +239,7 @@ private fun WeeklyTable(q: QuranData, days: List<PlanEngine.ProjectedDay>, weekS
 }
 
 @Composable
-private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<DayStat>, weekStart: DayOfWeek, onDay: (PlanEngine.ProjectedDay) -> Unit) {
+private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<DayStat>, weekStart: DayOfWeek, onStored: (LocalDate) -> Unit, onDay: (PlanEngine.ProjectedDay) -> Unit) {
     val hc = LocalHusunColors.current
     val byDate = remember(days) { days.associateBy { it.date } }
     val hist = remember(history) { history.associateBy { it.date } }
@@ -221,7 +276,9 @@ private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<D
                                 else -> Color.Transparent
                             }
                             Column(
-                                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(bg).clickable(enabled = pd != null) { pd?.let(onDay) }.padding(2.dp),
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(bg).clickable(enabled = pd != null || (hs != null && hs.total > 0)) {
+                                    if (hs != null && hs.total > 0 && !date.isAfter(LocalDate.now())) onStored(date) else pd?.let(onDay)
+                                }.padding(2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(ar(dayIdx), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -236,7 +293,7 @@ private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<D
             }
         }
         VSpace(8.dp)
-        Text("في كل خانة: صفحة الحفظ، و«ب» عدد صفحات مراجعة البعيد. الأخضر يوم مُنجز والأحمر يوم فائت. اضغط على يوم لعرض خطته كاملة.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("في كل خانة: صفحة الحفظ، و«ب» عدد صفحات مراجعة البعيد. الأخضر يوم مُنجز والأحمر يوم فائت. اضغط على اليوم أو يوم مضى لتسجيل إنجاز مهامه، وعلى يوم قادم لعرض خطته.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -270,3 +327,67 @@ private fun JuzSchedule(q: QuranData, days: List<PlanEngine.ProjectedDay>, memor
     }
 }
 
+
+
+/** Today's progress, per-fortress progress and the current streak (updates as tasks are ticked). */
+@Composable
+private fun DayProgressHeader(tasks: List<TaskEntity>, streak: Int) {
+    val hc = LocalHusunColors.current
+    val done = tasks.count { it.status == TaskStatus.DONE }
+    SectionCard(accent = hc.gold) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("إنجاز اليوم: ${ar(done)} من ${ar(tasks.size)}", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            Text("🔥 ${ar(streak)} يومًا متتاليًا", color = hc.fortress[2])
+        }
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = hc.done,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (f in 1..5) {
+                val list = tasks.filter { TaskType.of(it.type).fortress == f }
+                if (list.isEmpty()) continue
+                val d = list.count { it.status == TaskStatus.DONE }
+                Pill("${ar(f)}: ${ar(d)}/${ar(list.size)}", if (d == list.size) hc.done else hc.fortress[f - 1])
+            }
+        }
+    }
+}
+
+/** A tickable task table: tap a row to mark it done or not done. Carried-over tasks are shown but not tickable. */
+@Composable
+fun TaskChecklist(q: QuranData, tasks: List<TaskEntity>, p: com.alhusun.khamsa.data.ProfileEntity, onToggle: (TaskEntity) -> Unit) {
+    val hc = LocalHusunColors.current
+    if (tasks.isEmpty()) { Text("لا مهام في هذا اليوم", color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text("", Modifier.weight(0.5f))
+        Text("المهمة", Modifier.weight(2f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text("الورد", Modifier.weight(2.4f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text("د", Modifier.weight(0.6f), fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center)
+    }
+    tasks.sortedBy { it.sortOrder }.forEach { t ->
+        val type = TaskType.of(t.type)
+        val done = t.status == TaskStatus.DONE
+        val active = t.status == TaskStatus.PENDING || done
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(if (done) hc.done.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent)
+                .clickable(enabled = active) { onToggle(t) }
+                .semantics(mergeDescendants = true) { contentDescription = (if (done) "تمّت: " else "لم تتم: ") + type.title }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Checkbox(done, { onToggle(t) }, enabled = active, modifier = Modifier.weight(0.5f))
+            Text(type.title, Modifier.weight(2f), fontSize = 14.sp, color = hc.fortress[type.fortress - 1], fontWeight = FontWeight.Bold)
+            Text(
+                when (t.status) {
+                    TaskStatus.ROLLED -> "نُقلت إلى يوم لاحق"
+                    TaskStatus.MISSED -> "فاتت"
+                    else -> describe(q, t, p).first().lineSequence().first()
+                },
+                Modifier.weight(2.4f), fontSize = 13.sp, maxLines = 2,
+            )
+            Text(ar(t.minutes), Modifier.weight(0.6f), fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
