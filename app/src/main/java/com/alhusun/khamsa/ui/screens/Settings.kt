@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Settings
@@ -63,6 +64,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -108,6 +111,7 @@ fun hhmm(minute: Int) = ar("%02d:%02d".format(minute / 60, minute % 60))
 @Composable
 fun MoreScreen(nav: NavHostController) {
     val c = LocalContainer.current
+    c.prefs.changes.collectAsState().value // refresh the updates dot
     val p = LocalProfile.current
     val context = LocalContext.current
     val launch = rememberLaunch()
@@ -126,16 +130,18 @@ fun MoreScreen(nav: NavHostController) {
             MenuItem(Icons.Filled.CloudDownload, "تنزيل التلاوات للاستماع دون اتصال") { nav.navigate("downloads") }
             MenuItem(Icons.Filled.People, "الطلاب (ملفات متعددة)") { nav.navigate("profiles") }
             MenuItem(Icons.Filled.AccountCircle, "النسخ الاحتياطي والحساب والمزامنة") { nav.navigate("account") }
+            MenuItem(Icons.Filled.NewReleases, "التحديثات", dot = com.alhusun.khamsa.data.Changelog.hasUnseen(c.releaseNotes, c.prefs.lastSeenRelease)) { nav.navigate("updates") }
             MenuItem(Icons.Filled.Settings, "الإعدادات") { nav.navigate("settings") }
         }
     }
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector, title: String, onClick: () -> Unit) {
+private fun MenuItem(icon: ImageVector, title: String, dot: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
         Text(title, Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge)
+        if (dot) com.alhusun.khamsa.ui.Pill("جديد", com.alhusun.khamsa.ui.LocalHusunColors.current.missed, Modifier.padding(end = 6.dp).semantics { contentDescription = "تحديث جديد" })
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.outline)
     }
 }

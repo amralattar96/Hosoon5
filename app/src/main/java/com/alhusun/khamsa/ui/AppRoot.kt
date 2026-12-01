@@ -197,6 +197,7 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("profiles") { ProfilesScreen(nav) }
             composable("account") { AccountScreen(nav) }
             composable("add_student") { AddStudentScreen(nav) }
+            composable("updates") { com.alhusun.khamsa.ui.screens.UpdatesScreen(nav) }
             composable("portions") { com.alhusun.khamsa.ui.screens.PortionsScreen(nav) }
         }
     }

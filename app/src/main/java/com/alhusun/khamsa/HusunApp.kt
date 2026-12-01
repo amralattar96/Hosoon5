@@ -78,6 +78,10 @@ class Prefs(context: Context) {
     var lastSync: Long
         get() = sp.getLong("lastSync", 0)
         set(v) { sp.edit().putLong("lastSync", v).apply(); bump() }
+    /** Last app version whose notes the user opened in "التحديثات". */
+    var lastSeenRelease: String
+        get() = sp.getString("lastSeenRelease", "") ?: ""
+        set(v) { sp.edit().putString("lastSeenRelease", v).apply(); bump() }
     var autoSync: Boolean
         get() = sp.getBoolean("autoSync", true)
         set(v) { sp.edit().putBoolean("autoSync", v).apply(); bump() }
@@ -114,4 +118,6 @@ class AppContainer(val context: Context) {
     val repo: HusunRepository by lazy { HusunRepository(context, db, prefs) { quran() } }
     val scheduler: ReminderScheduler by lazy { ReminderScheduler(context, db, repo) }
     val audio: AudioController by lazy { AudioController(context) }
+    /** Bundled release notes (assets/changelog.json), newest first. */
+    val releaseNotes by lazy { com.alhusun.khamsa.data.Changelog.parse(context.assets.open("changelog.json").bufferedReader().use { it.readText() }) }
 }

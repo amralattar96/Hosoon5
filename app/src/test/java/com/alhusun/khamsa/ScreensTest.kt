@@ -129,6 +129,20 @@ class ScreensTest {
         org.junit.Assert.assertEquals(2, reading.extra2)
     }
 
+    @Test fun updatesListInMoreWithNewDot() {
+        waitText("اليوم ")
+        tab("المزيد")
+        waitText("التحديثات")
+        org.junit.Assert.assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تحديث جديد")).fetchSemanticsNodes().size)
+        rule.onAllNodesWithText("التحديثات").onFirst().performClick()
+        waitText("الإصدار ١.١.٠")
+        shot("21_updates")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitText("الإعدادات")
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تحديث جديد")).fetchSemanticsNodes().size)
+    }
+
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onNodeWithContentDescriptionSafe(desc: String) {
         val nodes = onAllNodes(androidx.compose.ui.test.hasContentDescription(desc)).fetchSemanticsNodes()
         if (nodes.isNotEmpty()) onAllNodes(androidx.compose.ui.test.hasContentDescription(desc)).onFirst().performClick()
