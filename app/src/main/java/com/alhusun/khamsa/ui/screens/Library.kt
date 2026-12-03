@@ -102,6 +102,7 @@ private fun EditionsList() {
                     Text(e.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     if (e.id == current) Pill("المختار", hc.done)
                 }
+                e.subtitle?.let { Text(it, color = hc.textSecondary, style = MaterialTheme.typography.bodyMedium) }
                 e.details.forEach { Text("• $it", fontSize = 14.sp) }
                 if (e.id != current) OutlinedButton(onClick = {
                     // Switching between the two printed layouts moves 19 late page boundaries.

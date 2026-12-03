@@ -142,7 +142,7 @@ private fun PageMedallion(page: Int) {
     }
 }
 
-private const val BASMALA = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
+internal const val BASMALA = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -170,6 +170,10 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
     val edition = remember(prefsTick) { com.alhusun.khamsa.quran.MushafEdition.of(c.prefs.mushafEdition) }
     val textMode = remember(prefsTick) { c.prefs.textMode } || edition.textOnly
     val textScale = remember(prefsTick) { c.prefs.textScale }
+    val thematic = edition == com.alhusun.khamsa.quran.MushafEdition.THEMATIC
+    val themes = if (thematic) remember { c.themes } else null
+    // «مصحف التفسير الموضوعي»: the highlighted theme segment (legend tap); other verses dim.
+    var focus by remember { mutableStateOf<com.alhusun.khamsa.quran.Theme?>(null) }
 
     LaunchedEffect(page) { c.prefs.lastPage = page }
     // Follow the recitation to the next page.
@@ -215,7 +219,21 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
             val visible: Set<AyahKey>? = if (!memoMode) null else q.pageAyahs(pg).take(revealed[pg] ?: 0).map { it.key }.toSet()
             val hidden: (AyahKey) -> Boolean = { k -> visible != null && k !in visible }
             val highlight = audio.current?.takeIf { audio.active && !audio.basmala }
-            if (textMode) TextPage(q, pg, textScale, highlight, selected, hidden, edition) { selected = it }
+            if (themes != null) ThematicPage(
+                q, pg, themes, textScale, medium = c.prefs.themeTintMedium, playing = highlight, selected = selected, hidden = hidden, focus = focus,
+                showLegend = c.prefs.themeLegend, legendCollapsed = c.prefs.themeLegendCollapsed(p.id),
+                onToggleLegend = { c.prefs.setThemeLegendCollapsed(p.id, !c.prefs.themeLegendCollapsed(p.id)) },
+                onSelect = { selected = it },
+                onLegendTap = { t ->
+                    if (focus == t) focus = null else {
+                        // A segment that starts on an earlier page: go to its first page, then highlight it.
+                        val startPage = q.pageOf(t.sura, t.from)
+                        if (startPage != pg) scope.launch { pager.animateScrollToPage(startPage - 1) }
+                        focus = t
+                    }
+                },
+            )
+            else if (textMode) TextPage(q, pg, textScale, highlight, selected, hidden, edition) { selected = it }
             else MushafPage(q, pg, highlight, selected, hidden, basmalaPlaying = audio.active && audio.basmala && audio.current?.let { q.pageOf(it.sura, 1) == pg } == true) { selected = it }
         }
         // Selected ayah actions
@@ -270,6 +288,20 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
                 Text("حجم الخط (في وضع النص): ${ar((c.prefs.textScale * 100).toInt())}٪")
                 Slider(c.prefs.textScale, { c.prefs.textScale = it }, valueRange = 0.8f..2.2f)
                 Text("صفحة المصحف تُعرض بسطورها الخمسة عشر كما في مصحف المدينة، وتتّسع لعرض الشاشة. لخط أكبر استخدم وضع النص أو أدر الجهاز.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (thematic) {
+                    VSpace(10.dp)
+                    Text("مصحف التفسير الموضوعي", fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("إظهار مفتاح الألوان", Modifier.weight(1f))
+                        androidx.compose.material3.Switch(c.prefs.themeLegend, { c.prefs.themeLegend = it })
+                    }
+                    Text("درجة التظليل")
+                    Row {
+                        FilterChip(!c.prefs.themeTintMedium, { c.prefs.themeTintMedium = false }, label = { Text("خفيف") })
+                        Box(Modifier.size(8.dp))
+                        FilterChip(c.prefs.themeTintMedium, { c.prefs.themeTintMedium = true }, label = { Text("متوسط") })
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = { showDisplay = false }) { Text("تم") } },
@@ -377,7 +409,7 @@ fun MushafPage(
 }
 
 @Composable
-private fun SuraHeaderLine(name: String, height: Dp) {
+internal fun SuraHeaderLine(name: String, height: Dp) {
     val hc = LocalHusunColors.current
     Box(
         Modifier.fillMaxWidth().height(height).padding(vertical = 2.dp)

@@ -53,7 +53,8 @@ class LibraryTest {
         assertTrue(runs.all { it.rule == null || it.rule!! in TajweedRules.rules.indices })
         assertTrue(runs.joinToString("") { it.text }.contains("ٱلْحَمْدُ"))
         assertTrue(tajweed.values.flatten().none { '<' in it.text || '>' in it.text || '\u0001' in it.text })
-        assertEquals(4, MushafEdition.entries.size)
+        assertEquals(5, MushafEdition.entries.size)
+        assertEquals("آيات مظللة حسب الموضوع مع مفتاح ألوان", MushafEdition.THEMATIC.subtitle)
     }
 
     @Test fun nestedTajweedMarkup() {
