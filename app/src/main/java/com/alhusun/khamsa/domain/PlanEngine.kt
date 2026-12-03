@@ -90,6 +90,12 @@ data class PlanConfig(
     /** Fortress 2 nightly and pre-memorization preparation minutes (15 in the book). */
     val nightlyPrepMinutes: Int = 15,
     val prePrepMinutes: Int = 15,
+    /** Fortress 2 amounts in half pages; 0 = automatic (weekly: 7 days of memorization; nightly/pre: one day's portion). */
+    val weeklyPrepHalves: Int = 0,
+    /** Weekly preparation minutes; 0 = about 10 minutes per 7 pages (the book). */
+    val weeklyPrepMinutes: Int = 0,
+    val nightlyPrepHalves: Int = 0,
+    val prePrepHalves: Int = 0,
     /** Fortress 5 minutes per new page (15 in the book). */
     val newMemoMinutes: Int = 15,
     /** Weekday of the first far-review tube; the book uses Saturday. Each next tube is the next weekday. */
@@ -196,6 +202,9 @@ object PlanEngine {
 
     const val ROTATION = -1
 
+    /** Book: reading next week's 7 pages once takes about 10 minutes (at least 5). */
+    fun weeklyPrepMinutes(pages: Int): Int = maxOf(5, (pages * 10 + 6) / 7)
+
     /** Juz read in Fortress 1 starting at [startJuz]. */
     fun readingJuz(startJuz: Int, count: Int): List<Int> = (0 until count).map { ((startJuz - 1 + it) % 30) + 1 }
 
@@ -235,16 +244,16 @@ object PlanEngine {
             // Fortress 2: preparation.
             val dayIndex = Math.floorMod(date.dayOfWeek.value - cfg.firstTubeDay.value, 7)
             val daysLeftThisWeek = 7 - dayIndex
-            val nextWeek = unitPages(nextUnits(state, daysLeftThisWeek * h, 7 * h))
+            val nextWeek = unitPages(nextUnits(state, daysLeftThisWeek * h, cfg.weeklyPrepHalves.takeIf { it > 0 } ?: (7 * h)))
             if (cfg.weeklyPrep && nextWeek.isNotEmpty()) {
-                // Book: reading next week's 7 pages once takes about 10 minutes.
-                tasks += PlannedTask(TaskType.WEEKLY_PREP, ranges = PageRange.compress(nextWeek), minutes = maxOf(5, (nextWeek.size * 10 + 6) / 7))
+                tasks += PlannedTask(TaskType.WEEKLY_PREP, ranges = PageRange.compress(nextWeek),
+                    minutes = cfg.weeklyPrepMinutes.takeIf { it > 0 } ?: weeklyPrepMinutes(nextWeek.size))
             }
-            val tomorrow = nextUnits(state, h, h)
+            val tomorrow = nextUnits(state, h, cfg.nightlyPrepHalves.takeIf { it > 0 } ?: h)
             if (tomorrow.isNotEmpty()) {
                 tasks += PlannedTask(TaskType.NIGHTLY_PREP, ranges = PageRange.compress(unitPages(tomorrow)), units = tomorrow, minutes = cfg.nightlyPrepMinutes)
             }
-            val today = nextUnits(state, 0, h)
+            val today = nextUnits(state, 0, cfg.prePrepHalves.takeIf { it > 0 } ?: h)
             tasks += PlannedTask(TaskType.PRE_PREP, ranges = PageRange.compress(unitPages(today)), units = today, minutes = cfg.prePrepMinutes)
         }
 
