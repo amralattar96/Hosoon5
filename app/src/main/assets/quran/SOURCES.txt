@@ -11,3 +11,9 @@ tajweed.tsv = Uthmani text with tajweed-rule markup (Quran.com API v4 text_uthma
 imlaei.tsv = simplified (imla'i) Arabic spelling (Quran.com API v4 text_imlaei).
 Reciters: assets/reciters_everyayah.json (everyayah.com per-ayah recitations, public),
   assets/reciters_mp3quran.json (mp3quran.net public API v3 reciters list; audio streamed from their servers).
+themes.json = thematic segmentation for «مصحف التفسير الموضوعي الملون». Derived from QSAC — Quran Semantic
+  Annotation Corpus by Ahmad Bilal (2026), https://github.com/dev-ahmadbilal/quran-semantic-annotation-corpus ,
+  data licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes made: only the per-verse
+  thematic tags were used; consecutive verses were grouped into segments by tag similarity; segment titles are
+  original Arabic text written for this app; some boundaries and titles were corrected by hand
+  (tools/themes/overrides.tsv). QSAC's Arabic text and English translation are not included.
