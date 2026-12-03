@@ -83,6 +83,19 @@ the APKs and the UI screenshots are attached to each run as downloadable artifac
    runs the tests, builds the APK and
    publishes a GitHub Release with the notes; the app's «التحديثات» page lists it.
 
+### Release signing
+
+Every release APK is signed with the same key, so updates install over the previous version and keep the
+student's data. The key is never committed. The release workflow reads it from two repository secrets
+(Settings → Secrets and variables → Actions):
+
+- `HUSUN_KEYSTORE_BASE64`: the PKCS12 keystore (alias `husun`), base64-encoded
+- `HUSUN_KEYSTORE_PASSWORD`: its password (the same for the store and the key)
+
+Without them the release job fails instead of signing with a throwaway key. After building, the job checks that
+the APK's signing certificate SHA-256 is `4faa3ef0…bc2a352b` (full value in `release.yml`). Keep a backup of the
+keystore and its password: if they are lost, no future version can be installed as an update.
+
 ## Optional sync server
 
 `server/` — zero-dependency Node.js server for accounts, cloud backup and online halaqa leaderboards.

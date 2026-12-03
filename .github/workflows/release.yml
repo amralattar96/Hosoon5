@@ -43,9 +43,39 @@ jobs:
         if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
         run: ./gradlew :app:testDebugUnitTest --console=plain
 
+      # Every release is signed with the same key, so a new version installs over the old one without
+      # losing data. The key lives only in the repository secrets; a release is never signed with a
+      # throwaway key.
+      - name: Signing key from the repository secrets
+        if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HUSUN_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.HUSUN_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the secrets HUSUN_KEYSTORE_BASE64 and HUSUN_KEYSTORE_PASSWORD (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/husun-release.p12"
+          {
+            echo "HUSUN_KEYSTORE=$RUNNER_TEMP/husun-release.p12"
+            echo "HUSUN_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "HUSUN_KEY_ALIAS=husun"
+            echo "HUSUN_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Build release APK
         if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
         run: ./gradlew :app:assembleRelease --console=plain
+
+      - name: Check the APK is signed with the app's key
+        if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
+        run: |
+          EXPECTED=4faa3ef00983cb2a0462a83c11bdbaf880c0034272dc92bc5b22c06abc2a352b
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          ACTUAL=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          echo "Signing certificate SHA-256: $ACTUAL"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then echo "::error::The APK is not signed with the app's release key."; exit 1; fi
 
       - name: Release notes from the in-app changelog
         if: steps.ver.outputs.exists != 'true' || github.ref_type == 'tag'
