@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -51,7 +51,8 @@ import com.alhusun.khamsa.data.TaskStatus
 import com.alhusun.khamsa.domain.TaskType
 import com.alhusun.khamsa.quran.ar
 import com.alhusun.khamsa.share.Chime
-import com.alhusun.khamsa.ui.Amiri
+import com.alhusun.khamsa.ui.Cairo
+import com.alhusun.khamsa.ui.MushafOrnament
 import com.alhusun.khamsa.ui.FortressBadge
 import com.alhusun.khamsa.ui.HusunTopBar
 import com.alhusun.khamsa.ui.LocalCelebrate
@@ -114,20 +115,20 @@ fun TaskSessionScreen(nav: NavHostController, taskId: Long) {
             ProgressRing(if (totalMs == 0L) 0f else remaining.toFloat() / totalMs, Modifier.size(230.dp), color = hc.fortress[type.fortress - 1], stroke = 14.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val s = (remaining + 999) / 1000
-                    Text(ar("%02d:%02d".format(s / 60, s % 60)), fontFamily = Amiri, fontSize = 52.sp, fontWeight = FontWeight.Bold)
+                    Text(ar("%02d:%02d".format(s / 60, s % 60)), fontFamily = Cairo, fontSize = 52.sp, fontWeight = FontWeight.Bold)
                     Text(if (finished) "انتهى الوقت" else "من ${ar(t.minutes)} دقيقة", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             VSpace(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { running = false; remaining = totalMs; finished = false }) { Icon(Icons.Filled.Refresh, "إعادة") }
+                OutlinedButton(onClick = { running = false; remaining = totalMs; finished = false }) { Icon(Icons.Outlined.Refresh, "إعادة") }
                 LargeFloatingActionButton(onClick = {
                     if (running) { running = false } else {
                         if (remaining == 0L) remaining = totalMs
                         endAt = System.currentTimeMillis() + remaining; finished = false; running = true
                     }
                 }, containerColor = hc.fortress[type.fortress - 1], contentColor = androidx.compose.ui.graphics.Color.White) {
-                    Icon(if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (running) "إيقاف مؤقت" else "ابدأ المؤقت")
+                    Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (running) "إيقاف مؤقت" else "ابدأ المؤقت")
                 }
             }
             VSpace(16.dp)
@@ -139,26 +140,26 @@ fun TaskSessionScreen(nav: NavHostController, taskId: Long) {
             val ayahs = remember(t.id) { taskAyahs(q, t) }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { nav.openMushaf(firstPage(t), t.id) }, Modifier.fillMaxWidth()) {
-                    Icon(Icons.AutoMirrored.Filled.MenuBook, null); Text("  افتح في المصحف")
+                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null); Text("  افتح في المصحف")
                 }
                 when (type) {
                     TaskType.NIGHTLY_PREP -> {
                         FilledTonalButton(onClick = { // The book specifies Sheikh Al-Minshawi for nightly preparation.
                             c.audio.play(ayahs, com.alhusun.khamsa.audio.Reciters.DEFAULT, "التحضير الليلي — ${ar(p.nightlyListenTimes)} مرات", repeatAll = p.nightlyListenTimes, speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
-                            Icon(Icons.Filled.Repeat, null); Text("  استمع ${ar(p.nightlyListenTimes)} مرات (المنشاوي)")
+                            Icon(Icons.Outlined.Repeat, null); Text("  استمع ${ar(p.nightlyListenTimes)} مرات (المنشاوي)")
                         }
                     }
                     TaskType.LISTENING -> FilledTonalButton(onClick = { c.audio.play(ayahs, p.reciter, hizbRunLabel(t.extra, maxOf(1, t.extra2)), speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.Headphones, null); Text("  تشغيل " + hizbRunLabel(t.extra, maxOf(1, t.extra2)))
+                        Icon(Icons.Outlined.Headphones, null); Text("  تشغيل " + hizbRunLabel(t.extra, maxOf(1, t.extra2)))
                     }
                     TaskType.READING -> {}
                     else -> FilledTonalButton(onClick = { c.audio.play(ayahs, p.reciter, type.title, speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.Headphones, null); Text("  استمع للتلاوة")
+                        Icon(Icons.Outlined.Headphones, null); Text("  استمع للتلاوة")
                     }
                 }
                 if (type == TaskType.NEW_MEMO || type == TaskType.PRE_PREP || type == TaskType.NEAR_REVIEW || type == TaskType.WEAK_REVIEW) {
                     FilledTonalButton(onClick = { nav.navigate("recordings?page=${firstPage(t)}") }, Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.Mic, null); Text("  سجّل تلاوتك واستمع لنطقك")
+                        Icon(Icons.Outlined.Mic, null); Text("  سجّل تلاوتك واستمع لنطقك")
                     }
                 }
                 if (audio.active) {

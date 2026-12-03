@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import com.alhusun.khamsa.ui.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -65,9 +65,9 @@ fun PortionsScreen(nav: NavHostController) {
 
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("تعديل الأوراد", onBack = { nav.popBackStack() })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("خطة الكتاب هي الأصل، ويمكنك تعديل ورد كل حصن بما يناسب طاقتك. تتغيّر خطة اليوم والمؤقّتات وتاريخ الختم تلقائيًا.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                color = hc.textSecondary, style = MaterialTheme.typography.bodyMedium)
 
             Fortress(1) {
                 Label("القراءة المستمرة يوميًا (حدرًا)")
@@ -82,40 +82,40 @@ fun PortionsScreen(nav: NavHostController) {
                     Switch(d.weeklyPrep, { d = d.copy(weeklyPrep = it) })
                 }
                 Label("التحضير الليلي: مدة التكرار قبل النوم")
-                Options(d.nightlyPrepMinutes, listOf(5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د", 30 to "٣٠ د")) { d = d.copy(nightlyPrepMinutes = it) }
+                Amount(d.nightlyPrepMinutes, listOf(5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د", 30 to "٣٠ د")) { d = d.copy(nightlyPrepMinutes = it) }
                 Label("التحضير الليلي: عدد مرات الاستماع")
-                Options(d.nightlyListenTimes, listOf(3 to "٣", 5 to "٥", 7 to "٧", 10 to "١٠ (الكتاب)", 15 to "١٥")) { d = d.copy(nightlyListenTimes = it) }
+                Amount(d.nightlyListenTimes, listOf(3 to "٣", 5 to "٥", 7 to "٧", 10 to "١٠ (الكتاب)", 15 to "١٥")) { d = d.copy(nightlyListenTimes = it) }
                 Label("التحضير القبلي قبل الحفظ")
-                Options(d.prePrepMinutes, listOf(5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د")) { d = d.copy(prePrepMinutes = it) }
+                Amount(d.prePrepMinutes, listOf(5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د")) { d = d.copy(prePrepMinutes = it) }
             }
             Fortress(3) {
                 Label("مراجعة البعيد: صفحات كل أنبوب (يوميًا)")
-                Options(d.farPagesPerDay, listOf(10 to "١٠", 20 to "٢٠ (جزء)", 30 to "٣٠", 40 to "٤٠ (الكتاب)", 60 to "٦٠", 80 to "٨٠")) { d = d.copy(farPagesPerDay = it) }
+                Amount(d.farPagesPerDay, listOf(10 to "١٠", 20 to "٢٠ (جزء)", 30 to "٣٠", 40 to "٤٠ (الكتاب)", 60 to "٦٠", 80 to "٨٠")) { d = d.copy(farPagesPerDay = it) }
             }
             Fortress(4) {
                 Label("مراجعة القريب: الصفحات الملاصقة لصفحة الحفظ")
-                Options(d.nearPages, listOf(5 to "٥", 10 to "١٠", 15 to "١٥", 20 to "٢٠ (الكتاب)", 30 to "٣٠", 40 to "٤٠")) { d = d.copy(nearPages = it) }
+                Amount(d.nearPages, listOf(5 to "٥", 10 to "١٠", 15 to "١٥", 20 to "٢٠ (الكتاب)", 30 to "٣٠", 40 to "٤٠")) { d = d.copy(nearPages = it) }
             }
             Fortress(5) {
                 Label("سرعة الحفظ اليومية")
                 Options(d.halfPagesPerDay, listOf(1 to "نصف صفحة", 2 to "صفحة (الكتاب)", 3 to "صفحة ونصف", 4 to "صفحتان")) { d = d.copy(halfPagesPerDay = it) }
                 Label("وقت حفظ الصفحة")
-                Options(d.newMemoMinutes, listOf(10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د", 30 to "٣٠ د")) { d = d.copy(newMemoMinutes = it) }
+                Amount(d.newMemoMinutes, listOf(10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د", 30 to "٣٠ د")) { d = d.copy(newMemoMinutes = it) }
             }
 
             preview?.let { (tasks, finish) ->
                 SectionCard(accent = hc.gold) {
                     Text("المعاينة", style = MaterialTheme.typography.titleMedium)
                     Text("وقت ورد اليوم: نحو ${ar(tasks.sumOf { it.minutes })} دقيقة", fontWeight = FontWeight.Bold)
-                    Text("الختم المتوقّع: " + (finish?.let { "${Dates.gregorian(it)} — ${Dates.hijri(it)}" } ?: "أتممت الحفظ"), color = MaterialTheme.colorScheme.primary)
+                    Text("الختم المتوقّع: " + (finish?.let { "${Dates.gregorian(it)} — ${Dates.hijri(it)}" } ?: "أتممت الحفظ"), color = if (hc.dark) hc.goldLight else MaterialTheme.colorScheme.primary)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { d = d.withBookPortions() }, Modifier.weight(1f)) { Text("خطة الكتاب") }
-            Button(onClick = {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.alhusun.khamsa.ui.SecondaryButton("خطة الكتاب", { d = d.withBookPortions() }, Modifier.weight(1f))
+            com.alhusun.khamsa.ui.PrimaryButton("حفظ", {
                 launch { c.repo.updateProfile(d); c.scheduler.rescheduleAll(); nav.popBackStack() }
-            }, Modifier.weight(1f), enabled = d != p) { Text("حفظ") }
+            }, Modifier.weight(1f), enabled = d != p)
         }
     }
 }
@@ -123,23 +123,38 @@ fun PortionsScreen(nav: NavHostController) {
 @Composable
 private fun Fortress(n: Int, content: @Composable () -> Unit) {
     val hc = LocalHusunColors.current
-    SectionCard(accent = hc.fortress[n - 1]) {
+    SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FortressBadge(n, hc.fortress[n - 1])
-            Text(FORTRESS_NAMES[n]!!, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+            com.alhusun.khamsa.ui.FortressIcon(n)
+            Text(FORTRESS_NAMES[n]!!, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
         }
         VSpace(6.dp)
         content()
     }
 }
 
-@Composable private fun Label(t: String) = Text(t, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-@Composable private fun Hint(t: String) = Text(t, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable private fun Label(t: String) = Text(t, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+@Composable private fun Hint(t: String) = Text(t, fontSize = 12.sp, color = LocalHusunColors.current.textSecondary)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Options(value: Int, options: List<Pair<Int, String>>, onPick: (Int) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { (v, l) -> FilterChip(value == v, { onPick(v) }, label = { Text(l) }) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+        options.forEach { (v, l) -> com.alhusun.khamsa.ui.HusunChip(value == v, l, { onPick(v) }) }
+    }
+}
+
+/** Quantity editor (− / +) stepping through the allowed amounts. */
+@Composable
+private fun Amount(value: Int, options: List<Pair<Int, String>>, onPick: (Int) -> Unit) {
+    val i = options.indexOfFirst { it.first == value }.let { if (it < 0) options.indexOfFirst { o -> o.first > value }.coerceAtLeast(0) else it }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(options.getOrNull(options.indexOfFirst { it.first == value })?.second?.takeIf { "الكتاب" in it }?.let { "خطة الكتاب" } ?: "",
+            Modifier.weight(1f), fontSize = 12.sp, color = LocalHusunColors.current.textSecondary)
+        com.alhusun.khamsa.ui.Stepper(
+            options.firstOrNull { it.first == value }?.second?.substringBefore(" (") ?: ar(value),
+            onMinus = { if (i > 0) onPick(options[i - 1].first) }, onPlus = { if (i < options.lastIndex) onPick(options[i + 1].first) },
+            minusEnabled = i > 0, plusEnabled = i < options.lastIndex,
+        )
     }
 }

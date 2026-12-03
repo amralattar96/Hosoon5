@@ -25,26 +25,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.AlarmOn
-import androidx.compose.material.icons.filled.CenterFocusStrong
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.NewReleases
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.AlarmOn
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import com.alhusun.khamsa.ui.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -97,6 +97,31 @@ import com.alhusun.khamsa.domain.TaskType
 import com.alhusun.khamsa.quran.ar
 import com.alhusun.khamsa.share.Sharing
 import com.alhusun.khamsa.ui.HusunTopBar
+import com.alhusun.khamsa.ui.GroupedCard
+import com.alhusun.khamsa.ui.HusunChip
+import com.alhusun.khamsa.ui.RowDivider
+import com.alhusun.khamsa.ui.SettingsRow
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.AlarmOn
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.WarningAmber
 import com.alhusun.khamsa.ui.LocalContainer
 import com.alhusun.khamsa.ui.LocalProfile
 import com.alhusun.khamsa.ui.LocalQuran
@@ -118,58 +143,54 @@ fun MoreScreen(nav: NavHostController) {
     val c = LocalContainer.current
     c.prefs.changes.collectAsState().value // refresh the updates dot
     val p = LocalProfile.current
+    val q = LocalQuran.current
+    val hc = com.alhusun.khamsa.ui.LocalHusunColors.current
     val context = LocalContext.current
     val launch = rememberLaunch()
+    val t = hc.fortressTint
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("المزيد")
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            MoreBanner(p.name)
-            MenuItem(Icons.Filled.Tune, "تعديل الأوراد") { nav.navigate("portions") }
-            MenuItem(Icons.Filled.EmojiEvents, "الأوسمة والشهادات") { nav.navigate("badges") }
-            MenuItem(Icons.Filled.Warning, "الصفحات الضعيفة") { nav.navigate("weak") }
-            MenuItem(Icons.Filled.Quiz, "اختبار عشوائي من المحفوظ") { nav.navigate("test") }
-            MenuItem(Icons.Filled.Mic, "تسجيلات تلاوتي") { nav.navigate("recordings") }
-            MenuItem(Icons.Filled.Groups, "الحلقة") { nav.navigate("halaqa") }
-            MenuItem(Icons.Filled.Share, "مشاركة تقرير أسبوعي مع المعلّم أو الوالدين") { launch { Sharing.shareText(context, Sharing.weeklyReport(c.repo, p.id)) } }
-            com.alhusun.khamsa.ui.OrnamentDivider(Modifier.padding(vertical = 4.dp))
-            MenuItem(Icons.Filled.CenterFocusStrong, "وضع التركيز (قفل التطبيقات المشتّتة)") { nav.navigate("focus") }
-            MenuItem(Icons.Filled.AlarmOn, "منبّهات الحصون") { nav.navigate("fortress_alarms") }
-            MenuItem(Icons.Filled.Alarm, "مواعيد المهام والتنبيهات") { nav.navigate("times") }
-            MenuItem(Icons.Filled.CloudDownload, "تنزيل التلاوات للاستماع دون اتصال") { nav.navigate("downloads") }
-            MenuItem(Icons.Filled.People, "الطلاب (ملفات متعددة)") { nav.navigate("profiles") }
-            MenuItem(Icons.Filled.AccountCircle, "النسخ الاحتياطي والحساب والمزامنة") { nav.navigate("account") }
-            MenuItem(Icons.Filled.NewReleases, "التحديثات", dot = com.alhusun.khamsa.data.Changelog.hasUnseen(c.releaseNotes, c.prefs.lastSeenRelease)) { nav.navigate("updates") }
-            MenuItem(Icons.Filled.Settings, "الإعدادات") { nav.navigate("settings") }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            GroupedCard(title = "الخطة") {
+                SettingsRow(Icons.Outlined.Tune, "تعديل الأوراد", "كميات كل حصن وسرعة الحفظ", t[0]) { nav.navigate("portions") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.Flag, "نقطة البداية", startPointLabel(q, p.startingPoint), t[2]) { nav.navigate("start_point") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.AlarmOn, "منبّهات الحصون", "منبّه خاص لكل حصن", t[1]) { nav.navigate("fortress_alarms") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.CenterFocusStrong, "وضع التركيز", "قفل التطبيقات المشتّتة أثناء الورد", t[3]) { nav.navigate("focus") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.Alarm, "مواعيد المهام والتنبيهات", null, t[4]) { nav.navigate("times") }
+            }
+            GroupedCard(title = "المتابعة") {
+                SettingsRow(Icons.Outlined.Insights, "التقدّم والإنجاز", "لوحة التقدّم والتقويم", t[0]) { nav.navigate("progress") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.EmojiEvents, "الأوسمة والشهادات", null, t[2]) { nav.navigate("badges") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.WarningAmber, "الصفحات الضعيفة", null, t[4]) { nav.navigate("weak") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.Mic, "تسجيلات تلاوتي", null, t[1]) { nav.navigate("recordings") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.Groups, "الحلقة", null, t[3]) { nav.navigate("halaqa") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.Share, "تقرير أسبوعي", "مشاركة مع المعلّم أو الوالدين", t[0]) { launch { Sharing.shareText(context, Sharing.weeklyReport(c.repo, p.id)) } }
+            }
+            GroupedCard(title = "التطبيق") {
+                val unseen = com.alhusun.khamsa.data.Changelog.hasUnseen(c.releaseNotes, c.prefs.lastSeenRelease)
+                SettingsRow(Icons.Outlined.NewReleases, "التحديثات", "ما الجديد في كل إصدار", t[2], trailing = if (unseen) ({
+                    com.alhusun.khamsa.ui.Pill("جديد", hc.gold, Modifier.padding(end = 6.dp).semantics { contentDescription = "تحديث جديد" })
+                }) else null) { nav.navigate("updates") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.CloudDownload, "تنزيل التلاوات", "للاستماع دون اتصال", t[1]) { nav.navigate("downloads") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.People, "الطلاب", "ملفات متعددة على نفس الجهاز", t[3]) { nav.navigate("profiles") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.AccountCircle, "النسخ الاحتياطي والحساب والمزامنة", null, t[0]) { nav.navigate("account") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.Settings, "الإعدادات", null, t[4]) { nav.navigate("settings") }
+            }
+            VSpace(8.dp)
         }
-    }
-}
-
-/** Decorative banner at the top of "المزيد" (lattice background, framed). */
-@Composable
-private fun MoreBanner(name: String) {
-    val hc = com.alhusun.khamsa.ui.LocalHusunColors.current
-    androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxWidth().padding(12.dp).height(92.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF14513F), androidx.compose.ui.graphics.Color(0xFF0E3B2E)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        com.alhusun.khamsa.ui.LatticePattern(Modifier.matchParentSize(), color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f), cell = 44.dp)
-        androidx.compose.foundation.layout.Box(Modifier.matchParentSize().padding(5.dp).ornateFrame(hc.gold, radius = 16.dp))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("الحصون الخمسة", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White)
-            Text(name, color = androidx.compose.ui.graphics.Color(0xFFE8C872))
-        }
-    }
-}
-
-@Composable
-private fun MenuItem(icon: ImageVector, title: String, dot: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-        Text(title, Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge)
-        if (dot) com.alhusun.khamsa.ui.Pill("جديد", com.alhusun.khamsa.ui.LocalHusunColors.current.missed, Modifier.padding(end = 6.dp).semantics { contentDescription = "تحديث جديد" })
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -188,41 +209,60 @@ fun SettingsScreen(nav: NavHostController) {
     var about by remember { mutableStateOf(false) }
     fun save(np: ProfileEntity) = launch { c.repo.updateProfile(np); c.scheduler.rescheduleAll() }
 
+    val hc = com.alhusun.khamsa.ui.LocalHusunColors.current
+    val t = hc.fortressTint
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("الإعدادات", onBack = { nav.popBackStack() })
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            GroupedCard(title = "الخطة") {
+                SettingsRow(Icons.Outlined.Flag, "نقطة البداية", startPointLabel(q, p.startingPoint), t[2]) { nav.navigate("start_point") }
+                RowDivider()
+                SettingsRow(Icons.Outlined.LibraryAdd, "إضافة صفحات/أجزاء حفظتها خارج الخطة", null, t[0]) { addJuz = true }
+                RowDivider()
+                SettingsRow(Icons.AutoMirrored.Outlined.MenuBook, "المصاحف والقرّاء",
+                    "${com.alhusun.khamsa.quran.MushafEdition.of(c.prefs.mushafEdition).title} • ${Reciters.label(p.reciter)}", t[1]) { nav.navigate("library") }
+            }
             SectionCard {
                 Text("الطالب: ${p.name}", style = MaterialTheme.typography.titleMedium)
+                VSpace(6.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(name, { name = it }, label = { Text("الاسم") }, singleLine = true, modifier = Modifier.weight(1f))
                     TextButton(onClick = { if (name.isNotBlank()) save(p.copy(name = name.trim())) }) { Text("حفظ") }
                 }
-                VSpace(8.dp)
-                Text("المصحف والقارئ", fontWeight = FontWeight.Bold)
-                Text("${com.alhusun.khamsa.quran.MushafEdition.of(c.prefs.mushafEdition).title} • ${Reciters.label(p.reciter)}", fontSize = 13.sp)
-                OutlinedButton(onClick = { nav.navigate("library") }) { Text("المصاحف والقرّاء") }
-                VSpace(8.dp)
-                Text("التذكير الثاني اللطيف بعد: ${if (p.followUpMinutes == 0) "متوقف" else "${ar(p.followUpMinutes)} دقيقة"}", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(0, 20, 30, 45, 60, 90).forEach { m -> FilterChip(p.followUpMinutes == m, { save(p.copy(followUpMinutes = m)) }, label = { Text(if (m == 0) "بدون" else ar(m)) }) }
+                VSpace(10.dp)
+                Text("التذكير الثاني اللطيف بعد: ${if (p.followUpMinutes == 0) "متوقف" else "${ar(p.followUpMinutes)} دقيقة"}", fontWeight = FontWeight.SemiBold)
+                VSpace(6.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 20, 30, 45, 60, 90).forEach { m -> HusunChip(p.followUpMinutes == m, if (m == 0) "بدون" else ar(m), { save(p.copy(followUpMinutes = m)) }) }
                 }
-                VSpace(8.dp)
-                FilledTonalButton(onClick = { addJuz = true }) { Text("إضافة صفحات/أجزاء حفظتها خارج الخطة") }
             }
             SectionCard {
-                Text("العرض", style = MaterialTheme.typography.titleMedium)
-                Text("المظهر", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(0 to "حسب الجهاز", 1 to "نهاري", 2 to "ليلي").forEach { (v, l) -> FilterChip(c.prefs.theme == v, { c.prefs.theme = v }, label = { Text(l) }) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.alhusun.khamsa.ui.IconCircle(Icons.Outlined.DarkMode, t[1])
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text("المظهر", style = MaterialTheme.typography.titleMedium)
+                        Text("الوضع الليلي يحافظ على الدهبي", color = hc.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
-                Text("حجم خط المصحف في وضع النص: ${ar((c.prefs.textScale * 100).toInt())}٪", fontWeight = FontWeight.Bold)
-                Slider(c.prefs.textScale, { c.prefs.textScale = it }, valueRange = 0.8f..2.2f)
+                VSpace(8.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "حسب الجهاز", 1 to "نهاري", 2 to "ليلي").forEach { (v, l) -> HusunChip(c.prefs.theme == v, l, { c.prefs.theme = v }) }
+                }
+                VSpace(10.dp)
+                Text("حجم خط المصحف في وضع النص: ${ar((c.prefs.textScale * 100).toInt())}٪", fontWeight = FontWeight.SemiBold)
+                Slider(c.prefs.textScale, { c.prefs.textScale = it }, valueRange = 0.8f..2.2f,
+                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = hc.gold, activeTrackColor = hc.gold, inactiveTrackColor = hc.gold.copy(alpha = 0.2f)))
             }
             SectionCard {
                 Text("التنبيهات الدقيقة", style = MaterialTheme.typography.titleMedium)
                 ExactAlarmButton()
             }
-            OutlinedButton(onClick = { about = true }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Info, null); Text("  عن التطبيق والمصادر والخصوصية") }
+            GroupedCard {
+                SettingsRow(Icons.Outlined.Info, "عن التطبيق والمصادر والخصوصية", null, t[3]) { about = true }
+                RowDivider()
+                SettingsRow(Icons.Outlined.DeleteOutline, "حذف طالب أو إعادة تعيين", "من قائمة الطلاب", danger = true) { nav.navigate("profiles") }
+            }
+            VSpace(8.dp)
         }
     }
     if (addJuz) AddPagesDialog(onDismiss = { addJuz = false }) { pages -> addJuz = false; launch { c.repo.addPriorPages(p.id, pages) } }
@@ -260,7 +300,7 @@ private fun AddPagesDialog(onDismiss: () -> Unit, onAdd: (Set<Int>) -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("تدخل هذه الصفحات في دورة المراجعة، وتُحتسب الأوسمة تلقائيًا.")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..30).forEach { j -> FilterChip(j in juz, { if (j in juz) juz.remove(j) else juz.add(j) }, label = { Text(ar(j)) }) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -359,7 +399,7 @@ fun TaskTimesEditor(times: List<TaskTimeEntity>, profile: ProfileEntity, onChang
                 }
                 Switch(t.enabled, { onChange(i, t.copy(enabled = it)) })
             }
-            if (t.enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (t.enabled) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(t.mode == 0, { onChange(i, t.copy(mode = 0)) }, label = { Text("وقت محدد") })
                 FilterChip(t.mode == 1, { onChange(i, t.copy(mode = 1)) }, label = { Text("مرتبط بالصلاة") })
                 FilterChip(t.alarmStyle, { onChange(i, t.copy(alarmStyle = !t.alarmStyle)) }, label = { Text(if (t.alarmStyle) "منبّه" else "إشعار") })
@@ -400,7 +440,7 @@ private fun PrayerOffsetDialog(t: TaskTimeEntity, onDismiss: () -> Unit, onOk: (
         title = { Text("الربط بالصلاة") },
         text = {
             Column {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PRAYER_NAMES.forEachIndexed { idx, n -> FilterChip(prayer == idx, { prayer = idx }, label = { Text(n) }) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -442,7 +482,7 @@ fun PrayerLocationEditor(p: ProfileEntity, onChange: (ProfileEntity) -> Unit) {
             title = { Text("المدينة وطريقة الحساب") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CITIES.forEach { city ->
                             FilterChip(p.prayerCity == city.name, {
                                 onChange(p.copy(prayerCity = city.name, prayerLat = city.lat, prayerLng = city.lng, prayerMethod = city.method.name)); pick = false

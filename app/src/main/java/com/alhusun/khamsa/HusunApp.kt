@@ -104,6 +104,9 @@ class Prefs(context: Context) {
     var autoSync: Boolean
         get() = sp.getBoolean("autoSync", true)
         set(v) { sp.edit().putBoolean("autoSync", v).apply(); bump() }
+    /** The home card «بدأت الحفظ قبل كده؟» was closed for this student. */
+    fun startPointCardDismissed(pid: Long) = sp.getBoolean("spCard_$pid", false)
+    fun dismissStartPointCard(pid: Long) { sp.edit().putBoolean("spCard_$pid", true).apply(); bump() }
 }
 
 class AppContainer(val context: Context) {

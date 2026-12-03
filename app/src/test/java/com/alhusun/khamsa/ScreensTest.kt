@@ -63,7 +63,7 @@ class ScreensTest {
     @Test fun walkThroughScreens() {
         waitText("اليوم ")
         shot("01_home")
-        rule.onAllNodesWithText(" ابدأ").onFirst().performClick()
+        rule.onAllNodesWithText("ابدأ ورد اليوم").onFirst().performClick()
         waitText("المطلوب اليوم")
         shot("02_task_timer")
         rule.activity.onBackPressedDispatcher.let { rule.runOnUiThread { it.onBackPressed() } }
@@ -83,13 +83,24 @@ class ScreensTest {
         tab("شهري")
         shot("06_plan_monthly")
 
-        tab("التقدّم")
+        tab("الاختبار")
+        waitText("اختر الآية التالية")
+        shot("07a_test_modes")
+
+        // Progress moved into "المزيد" (the bottom bar now has the Test tab).
+        tab("المزيد")
+        rule.onAllNodesWithText("التقدّم والإنجاز").onFirst().performScrollTo().performClick()
         waitText("المستوى")
         shot("07_progress")
-
-        tab("المزيد")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitText("نقطة البداية")
         shot("08_more")
-        rule.onAllNodesWithText("الأوسمة والشهادات").onFirst().performClick()
+        rule.onAllNodesWithText("نقطة البداية").onFirst().performScrollTo().performClick()
+        waitText("المعاينة")
+        shot("08b_starting_point")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitText("الأوسمة والشهادات")
+        rule.onAllNodesWithText("الأوسمة والشهادات").onFirst().performScrollTo().performClick()
         waitText("وسام الهدى")
         shot("09_badges")
     }
@@ -139,7 +150,7 @@ class ScreensTest {
         waitText("التحديثات")
         org.junit.Assert.assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تحديث جديد")).fetchSemanticsNodes().size)
         rule.onAllNodesWithText("التحديثات").onFirst().performScrollTo().performClick()
-        waitText("الإصدار ١.١.٠")
+        waitText("الإصدار ١.٢.٠")
         shot("21_updates")
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         waitText("الإعدادات")

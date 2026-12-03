@@ -188,8 +188,8 @@ object Sharing {
         var x = 260f
         while (x < w - 240f) { drawStar(c, x, 118f, 16f, 8, gold, cream); drawStar(c, x, h - 118f, 16f, 8, gold, cream); x += 70f }
 
-        val amiri = ResourcesCompat.getFont(context, R.font.amiri) ?: Typeface.SERIF
-        val amiriBold = ResourcesCompat.getFont(context, R.font.amiri_bold) ?: Typeface.DEFAULT_BOLD
+        val amiri = ResourcesCompat.getFont(context, R.font.cairo_regular) ?: Typeface.SERIF
+        val amiriBold = ResourcesCompat.getFont(context, R.font.cairo_bold) ?: Typeface.DEFAULT_BOLD
         fun text(s: String, y: Float, size: Float, color: Int, bold: Boolean = false, width: Int = w - 400) {
             val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; textSize = size; typeface = if (bold) amiriBold else amiri }
             val layout = StaticLayout.Builder.obtain(s, 0, s.length, tp, width).setAlignment(Layout.Alignment.ALIGN_CENTER).build()

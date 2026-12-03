@@ -17,7 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import com.alhusun.khamsa.ui.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -69,7 +69,7 @@ fun AddStudentScreen(nav: NavHostController) {
                 OutlinedTextField(name, { name = it }, label = { Text("اسم الطالب") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 VSpace(8.dp)
                 Text("الأجزاء التي يحفظها (اختياري):", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..30).forEach { j ->
                         FilterChip(j in priorJuz, {
                             if (j in priorJuz) priorJuz.remove(j) else priorJuz.add(j)

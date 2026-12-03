@@ -24,8 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -121,7 +126,7 @@ fun RandomTestScreen(nav: NavHostController) {
     val refs = remember(pages, q) { pages.flatMap { q.pageAyahs(it) }.map { TestBuilder.AyahRef(it.sura, it.ayah, it.page, it.text) } }
 
     Column(Modifier.fillMaxSize()) {
-        HusunTopBar(mode?.title ?: "الاختبار العشوائي", onBack = { if (mode != null) { mode = null; outcomes.clear(); index = 0 } else nav.popBackStack() })
+        HusunTopBar(mode?.title ?: "الاختبار العشوائي", onBack = if (mode != null) ({ mode = null; outcomes.clear(); index = 0 }) else null)
         if (memorized == null) return@Column
         if (pages.isEmpty()) { EmptyNote("احفظ بعض الصفحات أولًا، فالاختبار من محفوظك فقط"); return@Column }
         val m = mode
@@ -133,7 +138,7 @@ fun RandomTestScreen(nav: NavHostController) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (m.questions > 1) {
                         Text("السؤال ${ar(index + 1)} من ${ar(m.questions)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LinearProgressIndicator(progress = { index.toFloat() / m.questions }, Modifier.fillMaxWidth())
+                        com.alhusun.khamsa.ui.GoldProgressBar(index.toFloat() / m.questions)
                     }
                     val next: (Outcome) -> Unit = { o -> outcomes += o; index++ }
                     when (m) {
@@ -154,11 +159,11 @@ fun RandomTestScreen(nav: NavHostController) {
 @Composable
 private fun key2(a: Any, b: Any, content: @Composable () -> Unit) = androidx.compose.runtime.key(a, b) { content() }
 
-/** Verse text followed by its number in ornate brackets (Amiri renders the brackets cleanly). */
+/** Verse text followed by its number in ornate brackets (the ornament font renders the brackets cleanly). */
 @Composable
 fun ayahText(text: String, n: Int) = androidx.compose.ui.text.buildAnnotatedString {
     append("$text ")
-    pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = com.alhusun.khamsa.ui.Amiri, color = LocalHusunColors.current.gold))
+    pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = com.alhusun.khamsa.ui.MushafOrnament, color = LocalHusunColors.current.gold))
     append("\uFD3F" + ar(n) + "\uFD3E")
     pop()
 }
@@ -168,12 +173,26 @@ private fun label(q: QuranData, sura: Int, ayah: Int) = "${q.sura(sura).name} ${
 @Composable
 private fun ModePicker(history: List<TestSessionEntity>, q: QuranData, onPick: (TestMode) -> Unit) {
     val hc = LocalHusunColors.current
-    LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("الأسئلة من الصفحات التي حفظتها فقط. الصفحات التي تخطئ فيها تُضاف إلى «الصفحات الضعيفة».", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("الأسئلة من الصفحات التي حفظتها فقط. الصفحات التي تخطئ فيها تُضاف إلى «الصفحات الضعيفة».", color = hc.textSecondary, style = MaterialTheme.typography.bodyMedium) }
         items(TestMode.entries) { m ->
-            SectionCard(Modifier.clickable { onPick(m) }, accent = hc.fortress[(m.id + 1) % 5]) {
-                Text(m.title, style = MaterialTheme.typography.titleMedium)
-                Text(m.description, fontSize = 14.sp)
+            SectionCard(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).clickable { onPick(m) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.alhusun.khamsa.ui.IconCircle(
+                        when (m) {
+                            TestMode.RECITE -> androidx.compose.material.icons.Icons.Outlined.Mic
+                            TestMode.COMPLETE -> androidx.compose.material.icons.Icons.Outlined.EditNote
+                            TestMode.CHOOSE -> androidx.compose.material.icons.Icons.Outlined.Checklist
+                            TestMode.RECALL -> androidx.compose.material.icons.Icons.Outlined.VisibilityOff
+                        },
+                        hc.fortressTint[(m.id - 1) % 5], size = 44.dp,
+                    )
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(m.title, style = MaterialTheme.typography.titleMedium)
+                        Text(m.description, style = MaterialTheme.typography.bodyMedium, color = hc.textSecondary)
+                    }
+                    Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = hc.textSecondary.copy(alpha = 0.6f))
+                }
             }
         }
         if (history.isNotEmpty()) item { Text("سجل الاختبارات", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
@@ -221,7 +240,7 @@ fun SpeechButton(label: String, onText: (String) -> Unit) {
                 else -> permission.launch(Manifest.permission.RECORD_AUDIO)
             }
         }, Modifier.fillMaxWidth()) {
-            Icon(if (listening) Icons.Filled.Stop else Icons.Filled.Mic, null)
+            Icon(if (listening) Icons.Outlined.Stop else Icons.Outlined.Mic, null)
             Text(if (listening) "  أنهيت التلاوة" else "  $label")
         }
         if (listening) Text(if (partial.isBlank()) "جارٍ الاستماع…" else partial, color = MaterialTheme.colorScheme.primary)
@@ -432,10 +451,19 @@ private fun Summary(mode: TestMode, outcomes: List<Outcome>, q: QuranData, onDon
         added = c.repo.saveTestSession(session, weakPages)
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionCard(accent = if (score >= PASS) hc.done else hc.gold) {
-            Text("النتيجة", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${ar(score)}٪", style = MaterialTheme.typography.displaySmall, color = if (score >= PASS) hc.done else hc.missed, textAlign = TextAlign.Center)
-            Text("أجبت إجابة صحيحة عن ${ar(correct)} من ${ar(outcomes.size)}")
+        SectionCard {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("النتيجة", style = MaterialTheme.typography.titleMedium)
+                VSpace(8.dp)
+                com.alhusun.khamsa.ui.ProgressRing(score / 100f, Modifier.size(132.dp), stroke = 11.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${ar(score)}٪", style = MaterialTheme.typography.headlineMedium, color = if (score >= PASS) hc.done else hc.missed)
+                        Text(if (score >= PASS) "ممتاز" else "تحتاج مراجعة", color = hc.textSecondary, fontSize = 12.sp)
+                    }
+                }
+                VSpace(8.dp)
+                Text("أجبت إجابة صحيحة عن ${ar(correct)} من ${ar(outcomes.size)}", color = hc.textSecondary)
+            }
         }
         val mistakes = outcomes.flatMap { it.mistakes }
         SectionCard {
@@ -450,7 +478,7 @@ private fun Summary(mode: TestMode, outcomes: List<Outcome>, q: QuranData, onDon
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onDone, Modifier.weight(1f)) { Text("اختبار آخر") }
+            com.alhusun.khamsa.ui.SecondaryButton("اختبار آخر", onClick = onDone, modifier = Modifier.weight(1f))
         }
         VSpace(8.dp)
     }

@@ -16,11 +16,10 @@ data class BadgeDef(
 )
 
 object Badges {
+    /** Juz medallions in the app palette only: greens with gold / light gold (no blue or magenta). */
     private val palette = listOf(
-        Color(0xFF1B6B52) to Color(0xFFD4AF37), Color(0xFF0E4D64) to Color(0xFFE8C872), Color(0xFF6B2D5C) to Color(0xFFF0C987),
-        Color(0xFF8C3B1F) to Color(0xFFF2D49B), Color(0xFF2E4A8B) to Color(0xFFC9D6FF), Color(0xFF3F6E2A) to Color(0xFFE9E3A6),
-        Color(0xFF7A1F2B) to Color(0xFFE6B8A2), Color(0xFF1F5F73) to Color(0xFFA8E0D1), Color(0xFF4B3B7A) to Color(0xFFE2D4FF),
-        Color(0xFF5A4A1A) to Color(0xFFF3DD8E),
+        Color(0xFF0D4834) to Color(0xFFC9A24A), Color(0xFF083423) to Color(0xFFE7C766), Color(0xFF1A5C44) to Color(0xFFC9A24A),
+        Color(0xFF0D4834) to Color(0xFFE7C766), Color(0xFF123B2F) to Color(0xFFC9A24A), Color(0xFF0B3D2C) to Color(0xFFE7C766),
     )
     private val points = listOf(8, 12, 6, 10, 16)
 
@@ -63,11 +62,11 @@ object Badges {
     }
 
     val milestones: List<BadgeDef> = listOf(
-        BadgeDef("m5", "همّة عالية", "أتممت حفظ خمسة أجزاء", BadgeDesign(8, Color(0xFF0B3D2E), Color(0xFFFFD86B), 3), milestone = true),
-        BadgeDef("m15", "نصف القرآن", "أتممت حفظ خمسة عشر جزءًا — نصف القرآن الكريم", BadgeDesign(12, Color(0xFF14213D), Color(0xFFFCA311), 4), milestone = true),
-        BadgeDef("m30", "حامل القرآن", "أتممت حفظ القرآن الكريم كاملًا", BadgeDesign(16, Color(0xFF3A0F0F), Color(0xFFFFE08A), 5), milestone = true),
-        BadgeDef("s7", "أسبوع من الثبات", "سبعة أيام متتالية من الالتزام", BadgeDesign(6, Color(0xFF285E61), Color(0xFFB2F5EA), 1), milestone = true),
-        BadgeDef("s40", "أربعون يومًا", "أربعون يومًا متتالية من الالتزام", BadgeDesign(10, Color(0xFF44337A), Color(0xFFE9D8FD), 2), milestone = true),
+        BadgeDef("m5", "همّة عالية", "أتممت حفظ خمسة أجزاء", BadgeDesign(8, Color(0xFF0B3D2E), Color(0xFFE7C766), 3), milestone = true),
+        BadgeDef("m15", "نصف القرآن", "أتممت حفظ خمسة عشر جزءًا — نصف القرآن الكريم", BadgeDesign(12, Color(0xFF083423), Color(0xFFC9A24A), 4), milestone = true),
+        BadgeDef("m30", "حامل القرآن", "أتممت حفظ القرآن الكريم كاملًا", BadgeDesign(16, Color(0xFF0D4834), Color(0xFFE7C766), 5), milestone = true),
+        BadgeDef("s7", "أسبوع من الثبات", "سبعة أيام متتالية من الالتزام", BadgeDesign(6, Color(0xFF1A5C44), Color(0xFFE7C766), 1), milestone = true),
+        BadgeDef("s40", "أربعون يومًا", "أربعون يومًا متتالية من الالتزام", BadgeDesign(10, Color(0xFF123B2F), Color(0xFFC9A24A), 2), milestone = true),
     )
 
     val all = juzBadges + milestones

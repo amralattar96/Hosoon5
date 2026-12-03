@@ -26,22 +26,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.LibraryBooks
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import com.alhusun.khamsa.ui.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +94,8 @@ import com.alhusun.khamsa.quran.AyahKey
 import com.alhusun.khamsa.quran.MushafLine
 import com.alhusun.khamsa.quran.QuranData
 import com.alhusun.khamsa.quran.ar
-import com.alhusun.khamsa.ui.Amiri
+import com.alhusun.khamsa.ui.Cairo
+import com.alhusun.khamsa.ui.MushafOrnament
 import com.alhusun.khamsa.ui.Hafs
 import com.alhusun.khamsa.ui.LocalContainer
 import com.alhusun.khamsa.ui.LocalHusunColors
@@ -110,7 +114,7 @@ private const val MARKER_SCALE = 1.25f
 @Composable
 fun AyahMarker(n: Int, fontSize: TextUnit, modifier: Modifier = Modifier) {
     val hc = LocalHusunColors.current
-    val gold = if (hc.dark) hc.gold else Color(0xFF8A6A12)
+    val gold = if (hc.dark) hc.gold else Color(0xFF8A6A1F) // darker gold for text contrast on cream
     val size = with(LocalDensity.current) { (fontSize * MARKER_SCALE).toDp() }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
@@ -121,6 +125,20 @@ fun AyahMarker(n: Int, fontSize: TextUnit, modifier: Modifier = Modifier) {
             drawCircle(gold, r * 0.62f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.04f))
         }
         Text(ar(n), fontSize = fontSize * (if (n >= 100) 0.36f else 0.44f), color = hc.pageText, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Gold medallion with the page number (Arabic-Indic digits). */
+@Composable
+private fun PageMedallion(page: Int) {
+    val gold = com.alhusun.khamsa.ui.HusunPalette.Gold
+    Box(Modifier.size(44.dp).semantics { contentDescription = "صفحة ${ar(page)}" }, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val r = size.minDimension / 2
+            star(center, r, 8, gold, 0.80f)
+            drawCircle(com.alhusun.khamsa.ui.HusunPalette.GoldLight, r * 0.62f, center)
+        }
+        Text(ar(page), color = com.alhusun.khamsa.ui.HusunPalette.GreenDark, fontWeight = FontWeight.Bold, fontSize = if (page >= 100) 11.sp else 13.sp, maxLines = 1)
     }
 }
 
@@ -162,19 +180,25 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
     }
 
     Column(Modifier.fillMaxSize().background(hc.page)) {
-        // Top bar
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { showIndex = true }) { Icon(Icons.Filled.FormatListBulleted, "الفهرس") }
-            IconButton(onClick = { nav.navigate("library") }) { Icon(Icons.Filled.LibraryBooks, "المصاحف والقرّاء") }
+        // Top bar: dark green, cream text, gold page medallion.
+        val onBar = com.alhusun.khamsa.ui.HusunPalette.Cream
+        Row(
+            Modifier.fillMaxWidth().background(if (hc.dark) com.alhusun.khamsa.ui.HusunPalette.NightSurface else com.alhusun.khamsa.ui.HusunPalette.Green)
+                .statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { showIndex = true }) { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, "الفهرس", tint = onBar) }
+            IconButton(onClick = { nav.navigate("library") }) { Icon(Icons.AutoMirrored.Outlined.LibraryBooks, "المصاحف والقرّاء", tint = onBar) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("سورة " + q.surasOnPage(page).joinToString(" • ") { q.sura(it).name }, fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
-                Text("الجزء ${ar(q.juzOfPage(page))} • الحزب ${ar(q.hizbOfPage(page))} • ص ${ar(page)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("سورة " + q.surasOnPage(page).joinToString(" • ") { q.sura(it).name }, fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, color = onBar)
+                Text("الجزء ${ar(q.juzOfPage(page))} • الحزب ${ar(q.hizbOfPage(page))}", fontSize = 12.sp, color = onBar.copy(alpha = 0.75f))
             }
+            PageMedallion(page)
             IconButton(onClick = { memoMode = !memoMode; revealed.clear() }) {
-                Icon(if (memoMode) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, "وضع التسميع", tint = if (memoMode) hc.gold else MaterialTheme.colorScheme.onSurface)
+                Icon(if (memoMode) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, "وضع التسميع", tint = if (memoMode) hc.gold else onBar)
             }
-            IconButton(onClick = { showDisplay = true }) { Icon(Icons.Filled.TextFields, "إعدادات العرض") }
-            IconButton(onClick = { c.prefs.theme = if (hc.dark) 1 else 2 }) { Icon(if (hc.dark) Icons.Filled.LightMode else Icons.Filled.DarkMode, "الوضع الليلي") }
+            IconButton(onClick = { showDisplay = true }) { Icon(Icons.Outlined.TextFields, "إعدادات العرض", tint = onBar) }
+            IconButton(onClick = { c.prefs.theme = if (hc.dark) 1 else 2 }) { Icon(if (hc.dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, "الوضع الليلي", tint = onBar) }
         }
         task?.let { TaskBanner(q, it) { pg -> scope.launch { pager.animateScrollToPage(pg - 1) } } }
         if (memoMode) MemoBar(
@@ -196,10 +220,10 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
         }
         // Selected ayah actions
         selected?.let { k ->
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(color = hc.card, shadowElevation = 4.dp) {
                 Column(Modifier.fillMaxWidth().padding(8.dp)) {
                     Text("${q.sura(k.sura).name} — الآية ${ar(k.ayah)}", fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = {
                             c.audio.play(listOf(k), p.reciter, "${q.sura(k.sura).name} ${ar(k.ayah)}", repeatEach = 1, repeatAll = repeatAyah.let { if (it == 0) 0 else it }, speed = c.prefs.playbackSpeed)
                             selected = null
@@ -330,7 +354,7 @@ fun MushafPage(
                             val isHidden = hidden(w.key) && !w.isEnd
                             val bg = when {
                                 w.key == highlight -> hc.highlight
-                                w.key == selected -> MaterialTheme.colorScheme.secondaryContainer
+                                w.key == selected -> hc.gold.copy(alpha = 0.22f)
                                 else -> Color.Transparent
                             }
                             val tap = Modifier.pointerInput(w.key) { detectTapGestures(onTap = { onSelect(w.key) }) }
@@ -341,7 +365,7 @@ fun MushafPage(
                                 color = if (isHidden) Color.Transparent else hc.pageText,
                                 modifier = Modifier
                                     .background(bg)
-                                    .then(if (isHidden) Modifier.background(hc.pageText.copy(alpha = 0.07f), RoundedCornerShape(4.dp)) else Modifier)
+                                    .then(if (isHidden) Modifier.background(if (hc.dark) hc.gold.copy(alpha = 0.16f) else com.alhusun.khamsa.ui.HusunPalette.Green.copy(alpha = 0.13f), RoundedCornerShape(6.dp)) else Modifier)
                                     .then(tap),
                             )
                         }
@@ -367,7 +391,7 @@ private fun SuraHeaderLine(name: String, height: Dp) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text("سُورَةُ $name", fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = hc.pageText)
+        Text("سُورَةُ $name", fontFamily = MushafOrnament, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = hc.pageText)
     }
 }
 
@@ -382,20 +406,20 @@ fun TextPage(
     val imlaei = if (edition == com.alhusun.khamsa.quran.MushafEdition.IMLAEI) c.imlaeiText else null
     val font = if (edition.textOnly) com.alhusun.khamsa.ui.AmiriQuran else Hafs
     val hc = LocalHusunColors.current
-    val selColor = MaterialTheme.colorScheme.secondaryContainer
+    val selColor = hc.gold.copy(alpha = 0.22f)
     val ayahs = q.pageAyahs(page)
     val ranges = ArrayList<Pair<IntRange, AyahKey>>()
     val text: AnnotatedString = buildAnnotatedString {
         for (a in ayahs) {
             if (a.ayah == 1) {
                 if (length > 0) append("\n")
-                withStyle(SpanStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, color = hc.gold)) { append("سُورَةُ ${q.sura(a.sura).name}\n") }
+                withStyle(SpanStyle(fontFamily = MushafOrnament, fontWeight = FontWeight.Bold, color = hc.gold)) { append("سُورَةُ ${q.sura(a.sura).name}\n") }
                 if (a.sura != 1 && a.sura != 9) append("$BASMALA\n")
             }
             val start = length
             val bg = when { a.key == highlight -> hc.highlight; a.key == selected -> selColor; else -> Color.Transparent }
             val isHidden = hidden(a.key)
-            withStyle(SpanStyle(background = bg, color = if (isHidden) Color.Transparent else hc.pageText)) {
+            withStyle(SpanStyle(background = if (isHidden) (if (hc.dark) hc.gold.copy(alpha = 0.16f) else com.alhusun.khamsa.ui.HusunPalette.Green.copy(alpha = 0.13f)) else bg, color = if (isHidden) Color.Transparent else hc.pageText)) {
                 val runs = tajweed?.get(a.key)
                 when {
                     runs != null -> runs.forEach { r ->
@@ -407,7 +431,7 @@ fun TextPage(
                 }
             }
             append(" ")
-            withStyle(SpanStyle(color = hc.gold, fontFamily = Amiri)) { append("\uFD3F" + ar(a.ayah) + "\uFD3E") }
+            withStyle(SpanStyle(color = hc.gold, fontFamily = MushafOrnament)) { append("\uFD3F" + ar(a.ayah) + "\uFD3E") }
             append(" ")
             ranges += (start until length) to a.key
         }
@@ -440,30 +464,30 @@ fun AudioBar(
             audio.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (audio.active) {
-                    IconButton(onClick = onPrev) { Icon(Icons.Filled.SkipPrevious, "السابق") }
-                    IconButton(onClick = onToggle) { Icon(if (audio.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, "تشغيل/إيقاف") }
-                    IconButton(onClick = onNext) { Icon(Icons.Filled.SkipNext, "التالي") }
-                    IconButton(onClick = onStop) { Icon(Icons.Filled.Stop, "إيقاف") }
+                    IconButton(onClick = onPrev) { Icon(Icons.Outlined.SkipPrevious, "السابق") }
+                    IconButton(onClick = onToggle) { Icon(if (audio.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, "تشغيل/إيقاف") }
+                    IconButton(onClick = onNext) { Icon(Icons.Outlined.SkipNext, "التالي") }
+                    IconButton(onClick = onStop) { Icon(Icons.Outlined.Stop, "إيقاف") }
                 } else {
-                    Button(onClick = onPlayPage) { Icon(Icons.Filled.PlayArrow, null); Text(" استمع للصفحة") }
+                    Button(onClick = onPlayPage) { Icon(Icons.Outlined.PlayArrow, null); Text(" استمع للصفحة") }
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 6.dp).clickable { options = !options }) {
                     Text(reciter, fontSize = 12.sp, maxLines = 1)
                     Text("تكرار الآية: ${if (repeatAyah == 0) "∞" else ar(repeatAyah)} • الصفحة: ${if (repeatPage == 0) "∞" else ar(repeatPage)} • السرعة ${ar(speed.toString())}×", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
-                IconButton(onClick = onRecord) { Icon(Icons.Filled.Mic, "تسجيل") }
+                IconButton(onClick = onRecord) { Icon(Icons.Outlined.Mic, "تسجيل") }
             }
             if (options) {
                 Text("تكرار كل آية", fontSize = 13.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(1, 3, 5, 10, 0).forEach { n -> FilterChip(repeatAyah == n, { onRepeatAyah(n) }, label = { Text(if (n == 0) "∞" else ar(n)) }) }
                 }
                 Text("تكرار الصفحة (١٠ مرات للتحضير الليلي)", fontSize = 13.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(1, 3, 5, 10, 0).forEach { n -> FilterChip(repeatPage == n, { onRepeatPage(n) }, label = { Text(if (n == 0) "∞" else ar(n)) }) }
                 }
                 Text("سرعة التلاوة", fontSize = 13.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s -> FilterChip(speed == s, { onSpeed(s) }, label = { Text(ar(s.toString()) + "×") }) }
                 }
             }
@@ -475,9 +499,9 @@ fun AudioBar(
 fun AudioMiniBar(audio: AudioState, onToggle: () -> Unit, onStop: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(14.dp)) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onToggle) { Icon(if (audio.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null) }
+            IconButton(onClick = onToggle) { Icon(if (audio.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, null) }
             Text(audio.title + "  (${ar(audio.index + 1)}/${ar(audio.count)})", Modifier.weight(1f), maxLines = 1)
-            IconButton(onClick = onStop) { Icon(Icons.Filled.Stop, null) }
+            IconButton(onClick = onStop) { Icon(Icons.Outlined.Stop, null) }
         }
     }
 }
@@ -499,13 +523,13 @@ private fun IndexDialog(q: QuranData, onDismiss: () -> Unit, onGo: (Int) -> Unit
                 when (tab) {
                     0 -> LazyColumn { items(q.suras) { s ->
                         Row(Modifier.fillMaxWidth().clickable { onGo(q.suraStartPage(s.index)) }.padding(10.dp)) {
-                            Text("${ar(s.index)}. ${s.name}", Modifier.weight(1f), fontFamily = Amiri, fontSize = 18.sp)
+                            Text("${ar(s.index)}. ${s.name}", Modifier.weight(1f), fontFamily = Cairo, fontSize = 18.sp)
                             Text("${s.revelation} • ${ar(s.ayahCount)} آية • ص ${ar(q.suraStartPage(s.index))}", fontSize = 12.sp)
                         }
                     } }
                     1 -> LazyColumn { items((1..30).toList()) { j ->
                         Row(Modifier.fillMaxWidth().clickable { onGo(q.juzStartPage(j)) }.padding(12.dp)) {
-                            Text("الجزء ${ar(j)}", Modifier.weight(1f), fontFamily = Amiri, fontSize = 18.sp)
+                            Text("الجزء ${ar(j)}", Modifier.weight(1f), fontFamily = Cairo, fontSize = 18.sp)
                             Text("ص ${ar(q.juzStartPage(j))}–${ar(q.juzEndPage(j))}", fontSize = 13.sp)
                         }
                     } }

@@ -14,17 +14,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -127,13 +142,15 @@ fun AppRoot(container: AppContainer, openTask: MutableLongState) {
 
 @Composable
 private fun Splash() {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-        LatticePattern(Modifier.fillMaxSize(), color = Color.White.copy(alpha = 0.08f))
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(HusunPalette.Green, HusunPalette.GreenDark))), contentAlignment = Alignment.Center) {
+        StarWatermark(Modifier.fillMaxSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("الحصون الخمسة", style = MaterialTheme.typography.displaySmall, color = Color.White)
-            Text("لحفظ القرآن الكريم", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE8C872))
+            Text("الحصون الخمسة", style = MaterialTheme.typography.displaySmall, color = HusunPalette.Cream)
+            GoldUnderline()
+            VSpace(6.dp)
+            Text("لحفظ القرآن الكريم", style = MaterialTheme.typography.titleMedium, color = HusunPalette.GoldLight)
             VSpace(24.dp)
-            CircularProgressIndicator(color = Color(0xFFE8C872))
+            CircularProgressIndicator(color = HusunPalette.Gold)
         }
     }
 }
@@ -141,12 +158,51 @@ private fun Splash() {
 private data class Tab(val route: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private val tabs = listOf(
-    Tab("home", "اليوم", Icons.Filled.Today),
-    Tab("mushaf", "المصحف", Icons.AutoMirrored.Filled.MenuBook),
-    Tab("plan", "الجدول", Icons.Filled.CalendarMonth),
-    Tab("progress", "التقدّم", Icons.Filled.Insights),
-    Tab("more", "المزيد", Icons.Filled.MoreHoriz),
+    Tab("home", "الرئيسية", Icons.Outlined.Home),
+    Tab("mushaf", "المصحف", Icons.AutoMirrored.Outlined.MenuBook),
+    Tab("plan", "الجدول", Icons.Outlined.CalendarMonth),
+    Tab("test", "الاختبار", Icons.Outlined.Quiz),
+    Tab("more", "المزيد", Icons.Outlined.MoreHoriz),
 )
+
+/**
+ * Floating bottom bar: white, large rounded corners, side and bottom margins over the cream background.
+ * The middle tab (الجدول) is raised inside a gold circle; the active tab is gold with a bold label.
+ */
+@Composable
+private fun FloatingNavBar(route: String?, onSelect: (String) -> Unit) {
+    val hc = LocalHusunColors.current
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            Modifier.fillMaxWidth().height(68.dp)
+                .shadow(8.dp, RoundedCornerShape(28.dp), ambientColor = hc.green.copy(alpha = 0.25f), spotColor = hc.green.copy(alpha = 0.25f))
+                .clip(RoundedCornerShape(28.dp)).background(hc.card),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { i, t ->
+                val selected = route == t.route
+                val color = if (selected) hc.gold else hc.textSecondary
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().selectable(selected, role = Role.Tab) { onSelect(t.route) }
+                        .semantics { contentDescription = t.label },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+                ) {
+                    if (i != 2) Icon(t.icon, null, tint = color, modifier = Modifier.size(24.dp))
+                    Text(t.label, color = color, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.padding(bottom = 8.dp, top = 2.dp))
+                }
+            }
+        }
+        // Raised middle tab.
+        val selected = route == tabs[2].route
+        Box(
+            Modifier.padding(bottom = 30.dp).size(60.dp).shadow(6.dp, CircleShape).clip(CircleShape)
+                .background(if (selected) hc.gold else hc.goldLight).border(4.dp, hc.card, CircleShape)
+                .clickable { onSelect(tabs[2].route) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(tabs[2].icon, null, tint = HusunPalette.GreenDark, modifier = Modifier.size(28.dp)) }
+    }
+}
 
 @Composable
 private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
@@ -159,20 +215,14 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (route in tabs.map { it.route }) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                tabs.forEach { t ->
-                    NavigationBarItem(
-                        selected = route == t.route,
-                        onClick = { nav.navigate(t.route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true } },
-                        icon = { Icon(t.icon, null) },
-                        label = { Text(t.label) },
-                    )
-                }
+            if (route in tabs.map { it.route }) FloatingNavBar(route) { r ->
+                nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
             }
         },
     ) { pad ->
-        NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad)) {
+        NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad).consumeWindowInsets(pad)) {
             composable("home") { HomeScreen(nav) }
             composable("mushaf?page={page}&task={task}", arguments = listOf(
                 navArgument("page") { type = NavType.IntType; defaultValue = 0 },
@@ -206,6 +256,7 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("focus") { com.alhusun.khamsa.ui.screens.FocusScreen(nav) }
             composable("fortress_alarms") { com.alhusun.khamsa.ui.screens.FortressAlarmsScreen(nav) }
             composable("updates") { com.alhusun.khamsa.ui.screens.UpdatesScreen(nav) }
+            composable("start_point") { com.alhusun.khamsa.ui.screens.StartingPointScreen(nav) }
             composable("portions") { com.alhusun.khamsa.ui.screens.PortionsScreen(nav) }
         }
     }
@@ -221,23 +272,23 @@ fun BadgeAwardDialog(badge: BadgeDef, profile: ProfileEntity, onDismiss: () -> U
     LaunchedEffect(badge.id) { shown = true }
     val scale by animateFloatAsState(if (shown) 1f else 0.2f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "s")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xCC08130F)), contentAlignment = Alignment.Center) {
-            Celebration(Modifier.fillMaxSize(), listOf(hc.gold, Color(0xFF8FD3B6), Color.White, badge.design.secondary))
+        Box(Modifier.fillMaxSize().background(HusunPalette.GreenDark.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
+            Celebration(Modifier.fillMaxSize(), listOf(hc.gold, HusunPalette.GoldLight, HusunPalette.Cream, badge.design.secondary))
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("مبارك! بارك الله فيك", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE8C872), textAlign = TextAlign.Center)
+                Text("مبارك! بارك الله فيك", style = MaterialTheme.typography.headlineMedium, color = HusunPalette.GoldLight, textAlign = TextAlign.Center)
                 VSpace(16.dp)
                 BadgeMedallion(badge, earned = true, modifier = Modifier.size(180.dp).scale(scale))
                 VSpace(16.dp)
-                Text(badge.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
-                Text(badge.subtitle, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFDDE8E2), textAlign = TextAlign.Center)
+                Text(badge.title, style = MaterialTheme.typography.headlineSmall, color = HusunPalette.Cream, textAlign = TextAlign.Center)
+                Text(badge.subtitle, style = MaterialTheme.typography.bodyLarge, color = HusunPalette.Cream.copy(alpha = 0.85f), textAlign = TextAlign.Center)
                 VSpace(8.dp)
-                Text("«خيركم من تعلّم القرآن وعلّمه»", color = Color(0xFFE8C872), textAlign = TextAlign.Center)
+                Text("«خيركم من تعلّم القرآن وعلّمه»", color = HusunPalette.GoldLight, textAlign = TextAlign.Center)
                 VSpace(20.dp)
                 AnimatedVisibility(visible = badge.juz > 0 || badge.id == "m30") {
-                    Button(onClick = { Sharing.shareCertificate(context, profile.name, badge, LocalDate.now()) }) { Text("مشاركة الشهادة") }
+                    Button(onClick = { Sharing.shareCertificate(context, profile.name, badge, LocalDate.now()) }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = hc.gold, contentColor = HusunPalette.GreenDark)) { Text("مشاركة الشهادة") }
                 }
                 VSpace(8.dp)
-                OutlinedButton(onClick = onDismiss) { Text("الحمد لله", color = Color.White) }
+                OutlinedButton(onClick = onDismiss, border = androidx.compose.foundation.BorderStroke(1.5.dp, hc.gold)) { Text("الحمد لله", color = HusunPalette.Cream) }
             }
         }
     }

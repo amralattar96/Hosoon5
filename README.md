@@ -25,7 +25,7 @@ example in the book (pages 5, 21, 27, 61, 62, 81 — see `PlanEngineTest`). Afte
 (15 juz), the book gives no further rule; the app keeps 40 pages/day of far review by rotating through all far
 pages.
 
-## Features (v1.1.0)
+## Features (v1.2.0)
 
 - Opens directly on today's plan (no intro); defaults: Madinah Mushaf, Sheikh Al-Minshawi
 - **تعديل الأوراد** (More): editable daily portion for each fortress; plan, timers and finish date follow
@@ -37,7 +37,15 @@ pages.
 - **منبّهات الحصون**: own alarm per fortress (exact, survives reboot, opens the fortress's task)
 - **وضع التركيز**: locks distracting apps during a session (Accessibility Service; essentials never locked)
 - **التحديثات**: in-app changelog (assets/changelog.json) with a 'new' badge
-- Database migrations v1→v4 keep all existing progress (tested on a real v1 database)
+- **نقطة البداية** (Settings, More, and a dismissible home card): for students who memorized before the app —
+  pick the last memorized page by page number, juz, or sura + ayah; preview the counts and finish date; pages
+  3..P become «محفوظ قبل التطبيق» and feed near/far review, tests, the weak list and reports. Juz badges are
+  awarded once without separate alerts. The point can be moved forward or backward (moving back warns first);
+  streaks, tests and reviews are never deleted, and every change is written to an activity log
+- **Green & gold design**: green #0D4834, gold #C9A24A, cream #F9F8F3, a tint per fortress, a night mode;
+  Cairo font (SIL Open Font License, `res/font/cairo_*.ttf`) for the interface, KFGQPC Hafs for the Quran text;
+  rounded cards, capsule chips, a floating bottom bar with a raised «الجدول» tab
+- Database migrations v1→v5 keep all existing progress (tested on a real v1 database)
 
 ## Quran data
 

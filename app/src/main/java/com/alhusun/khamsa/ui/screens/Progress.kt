@@ -1,6 +1,9 @@
 package com.alhusun.khamsa.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.alhusun.khamsa.quran.QuranData
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -63,6 +66,7 @@ import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ProgressScreen(nav: NavHostController) {
     val c = LocalContainer.current
@@ -82,43 +86,59 @@ fun ProgressScreen(nav: NavHostController) {
         heat = c.repo.dayStats(p.id, end.minusWeeks(25).with(TemporalAdjusters.previousOrSame(DayOfWeek.of(p.firstTubeDay))), end)
     }
     Column(Modifier.fillMaxSize()) {
-        HusunTopBar("التقدّم والإنجاز")
+        HusunTopBar("التقدّم والإنجاز", onBack = { nav.popBackStack() })
         val s = stats ?: run { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Column }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionCard {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.alhusun.khamsa.ui.HeroCard {
+                val cream = com.alhusun.khamsa.ui.HusunPalette.Cream
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRing((s.percent / 100).toFloat(), Modifier.size(110.dp), color = hc.gold) {
+                    ProgressRing((s.percent / 100).toFloat(), Modifier.size(132.dp), color = hc.gold, track = cream.copy(alpha = 0.15f), stroke = 11.dp) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(ar("%.1f".format(Locale.US, s.percent)) + "٪", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text("من القرآن", fontSize = 12.sp)
+                            Text(ar("%.1f".format(Locale.US, s.percent)) + "٪", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = cream)
+                            Text("من القرآن", fontSize = 12.sp, color = cream.copy(alpha = 0.8f))
                         }
                     }
                     Column(Modifier.padding(start = 16.dp)) {
                         val level = Levels.of(s.points)
                         val next = Levels.next(s.points)
-                        Text("المستوى: ${level.name}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                        Text("${ar(s.points)} نقطة", fontWeight = FontWeight.Bold)
+                        Text("المستوى: ${level.name}", style = MaterialTheme.typography.titleMedium, color = cream)
+                        Text("${ar(s.points)} نقطة", fontWeight = FontWeight.Bold, color = com.alhusun.khamsa.ui.HusunPalette.GoldLight)
                         if (next != null) {
-                            LinearProgressIndicator(progress = { (s.points - level.minPoints).toFloat() / (next.minPoints - level.minPoints) }, Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                            Text("بقي ${ar(next.minPoints - s.points)} نقطة لمستوى «${next.name}»", fontSize = 12.sp)
+                            com.alhusun.khamsa.ui.GoldProgressBar((s.points - level.minPoints).toFloat() / (next.minPoints - level.minPoints), Modifier.padding(vertical = 6.dp))
+                            Text("بقي ${ar(next.minPoints - s.points)} نقطة لمستوى «${next.name}»", fontSize = 12.sp, color = cream.copy(alpha = 0.8f))
                         }
-                        Text("النقاط على الالتزام والمراجعة لا على السرعة", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("النقاط على الالتزام والمراجعة لا على السرعة", fontSize = 11.sp, color = cream.copy(alpha = 0.7f))
+                    }
+                }
+            }
+            SectionCard {
+                Text("شارات الأجزاء", style = MaterialTheme.typography.titleMedium)
+                Text("${ar(s.completedJuz.size)} من ٣٠ جزءًا", color = hc.textSecondary, fontSize = 13.sp)
+                VSpace(8.dp)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..30).forEach { j ->
+                        val got = j in s.completedJuz
+                        Box(
+                            Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (got) hc.gold else hc.goldLight.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(ar(j), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (got) com.alhusun.khamsa.ui.HusunPalette.GreenDark else hc.textSecondary) }
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(ar(s.memorizedPages), "صفحة محفوظة", Modifier.weight(1f))
                 StatTile(ar(s.completedJuz.size), "جزءًا مكتملًا", Modifier.weight(1f), hc.gold)
-                StatTile(ar(s.streak), "يومًا متتاليًا", Modifier.weight(1f), hc.fortress[2])
+                StatTile(ar(s.streak), "يومًا متتاليًا", Modifier.weight(1f), hc.gold)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(ar(s.bestStreak), "أطول سلسلة", Modifier.weight(1f))
-                StatTile(ar(s.reviewedPages), "صفحة روجعت", Modifier.weight(1f), hc.fortress[3])
+                StatTile(ar(s.reviewedPages), "صفحة روجعت", Modifier.weight(1f))
                 StatTile(ar(s.weakCount), "صفحة ضعيفة", Modifier.weight(1f), hc.missed)
             }
             SectionCard {
                 Text("الختم المتوقّع", style = MaterialTheme.typography.titleMedium)
-                Text(s.expectedFinish?.let { "${Dates.gregorian(it)} — ${Dates.hijri(it)}" } ?: "تمّ الحفظ بحمد الله", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text((if (s.memorizedPages >= QuranData.PAGES - 2) "تمّ الحفظ بحمد الله — " else "") + (s.expectedFinish?.let { "${Dates.gregorian(it)} — ${Dates.hijri(it)}" } ?: ""), color = if (hc.dark) hc.goldLight else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Text("يتحدّث تلقائيًا حسب تقدّمك الفعلي وسرعتك.", fontSize = 12.sp)
             }
             SectionCard {
@@ -140,19 +160,17 @@ fun ProgressScreen(nav: NavHostController) {
             }
             SectionCard {
                 Text("خريطة الالتزام اليومية", style = MaterialTheme.typography.titleMedium)
-                Text("كل مربع يوم: الأخضر أنجزت حفظ اليوم، والدرجات حسب نسبة المهام، والأحمر يوم فائت.", fontSize = 12.sp)
+                Text("كل مربع يوم: درجات الأخضر حسب نسبة ما أنجزت، والذهبي يوم بدأته ولم تكمله، والباهت يوم فائت.", fontSize = 12.sp, color = hc.textSecondary)
                 VSpace(8.dp)
                 Heatmap(heat, DayOfWeek.of(p.firstTubeDay))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { nav.navigate("badges") }, Modifier.weight(1f)) { Icon(Icons.Filled.EmojiEvents, null); Text(" الأوسمة") }
-                FilledTonalButton(onClick = { nav.navigate("weak") }, Modifier.weight(1f)) { Icon(Icons.Filled.Warning, null); Text(" الضعيفة") }
+                com.alhusun.khamsa.ui.SecondaryButton("الأوسمة", { nav.navigate("badges") }, Modifier.weight(1f), icon = Icons.Outlined.EmojiEvents)
+                com.alhusun.khamsa.ui.SecondaryButton("الضعيفة", { nav.navigate("weak") }, Modifier.weight(1f), icon = Icons.Outlined.Warning)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { nav.navigate("test") }, Modifier.weight(1f)) { Icon(Icons.Filled.Quiz, null); Text(" اختبار عشوائي") }
-                FilledTonalButton(onClick = { launch { Sharing.shareText(context, Sharing.weeklyReport(c.repo, p.id)) } }, Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Share, null); Text(" تقرير للمعلّم")
-                }
+                com.alhusun.khamsa.ui.SecondaryButton("اختبار", { nav.navigate("test") }, Modifier.weight(1f), icon = Icons.Outlined.Quiz)
+                com.alhusun.khamsa.ui.SecondaryButton("تقرير", { launch { Sharing.shareText(context, Sharing.weeklyReport(c.repo, p.id)) } }, Modifier.weight(1f), icon = Icons.Outlined.Share)
             }
         }
     }
@@ -170,7 +188,7 @@ private fun StatLine(label: String, value: String) {
 private fun WeeklyBars(data: List<Pair<LocalDate, Int>>) {
     val hc = LocalHusunColors.current
     val max = (data.maxOfOrNull { it.second } ?: 0).coerceAtLeast(7)
-    val barColor = hc.fortress[4]
+    val barColor = hc.gold
     val track = MaterialTheme.colorScheme.surfaceVariant
     Column {
         Canvas(Modifier.fillMaxWidth().height(140.dp)) {
@@ -200,6 +218,7 @@ private fun WeeklyBars(data: List<Pair<LocalDate, Int>>) {
 private fun Heatmap(days: List<DayStat>, weekStart: DayOfWeek) {
     val hc = LocalHusunColors.current
     val empty = MaterialTheme.colorScheme.surfaceVariant
+    val green = if (hc.dark) com.alhusun.khamsa.ui.HusunPalette.NightSuccess else com.alhusun.khamsa.ui.HusunPalette.Green
     if (days.isEmpty()) { Text("لا بيانات بعد"); return }
     val start = days.first().date.with(TemporalAdjusters.previousOrSame(weekStart))
     val byDate = days.associateBy { it.date }
@@ -218,9 +237,9 @@ private fun Heatmap(days: List<DayStat>, weekStart: DayOfWeek) {
                 val color = when {
                     st == null -> empty.copy(alpha = 0.4f)
                     d == LocalDate.now() && !st.committed -> empty
-                    st.committed -> hc.done.copy(alpha = 0.45f + 0.55f * (if (st.total == 0) 1f else st.done.toFloat() / st.total))
+                    st.committed -> green.copy(alpha = 0.40f + 0.60f * (if (st.total == 0) 1f else st.done.toFloat() / st.total))
                     st.done > 0 -> hc.gold.copy(alpha = 0.6f)
-                    else -> hc.missed.copy(alpha = 0.7f)
+                    else -> green.copy(alpha = 0.10f)
                 }
                 drawRoundRect(color, Offset(w * (c + g), r * (c + g)), Size(c, c), CornerRadius(4f, 4f))
             }

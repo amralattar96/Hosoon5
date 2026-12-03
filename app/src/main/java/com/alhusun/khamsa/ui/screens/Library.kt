@@ -12,15 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import com.alhusun.khamsa.ui.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -138,9 +138,9 @@ private fun RecitersList(nav: NavHostController) {
     val surahShown = surahList.filter { filter != 1 && matches(query, it.name, *it.moshaf.map { m -> m.name }.toTypedArray()) }
     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            OutlinedTextField(query, { query = it }, leadingIcon = { Icon(Icons.Filled.Search, null) }, label = { Text("ابحث عن قارئ أو رواية") },
+            OutlinedTextField(query, { query = it }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, label = { Text("ابحث عن قارئ أو رواية") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(filter == 0, { filter = 0 }, label = { Text("الكل") })
                 FilterChip(filter == 1, { filter = 1 }, label = { Text("آية بآية (${ar(ayahList.size)})") })
                 FilterChip(filter == 2, { filter = 2 }, label = { Text("سور كاملة (${ar(surahList.size)})") })
@@ -228,16 +228,16 @@ private fun AyahReciterDetail(nav: NavHostController, r: AyahReciter) {
                 LabeledLine("المصدر", "everyayah.com (تشغيل مباشر أو تنزيل)")
             }
             FilledTonalButton(onClick = { c.audio.play(q.ayahs.filter { it.sura == 1 }.map { it.key }, r.id, "الفاتحة — ${r.ar}", speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.PlayArrow, null); Text("  استمع للفاتحة")
+                Icon(Icons.Outlined.PlayArrow, null); Text("  استمع للفاتحة")
             }
             FilledTonalButton(onClick = { c.audio.play(listOf(AyahKey(2, 255)), r.id, "آية الكرسي — ${r.ar}", speed = c.prefs.playbackSpeed) }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.PlayArrow, null); Text("  استمع لآية الكرسي")
+                Icon(Icons.Outlined.PlayArrow, null); Text("  استمع لآية الكرسي")
             }
             if (p.reciter == r.id) Text("✓ هذا هو القارئ الافتراضي للصفحات والتحضير والاستماع", color = hc.done, fontWeight = FontWeight.Bold)
             else Button(onClick = { launch { c.repo.updateProfile(p.copy(reciter = r.id), regenerateToday = false) } }, Modifier.fillMaxWidth()) { Text("اجعله القارئ الافتراضي") }
             OutlinedButton(onClick = {
                 launch { if (p.reciter != r.id) c.repo.updateProfile(p.copy(reciter = r.id), regenerateToday = false); nav.navigate("downloads") }
-            }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Download, null); Text("  تنزيل للاستماع دون اتصال") }
+            }, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Download, null); Text("  تنزيل للاستماع دون اتصال") }
             if (audio.active) AudioMiniBar(audio, onToggle = { c.audio.toggle() }, onStop = { c.audio.stop() })
         }
     }
@@ -273,7 +273,7 @@ private fun SurahReciterDetail(nav: NavHostController, r: SurahReciter) {
             item {
                 SectionCard(accent = hc.gold) {
                     Text(r.name, style = MaterialTheme.typography.titleLarge)
-                    if (r.moshaf.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (r.moshaf.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         r.moshaf.forEach { mm -> FilterChip(mm.id == moshafId, { moshafId = mm.id }, label = { Text(mm.name) }) }
                     }
                     LabeledLine("الرواية / النوع", m.name)
@@ -296,11 +296,11 @@ private fun SurahReciterDetail(nav: NavHostController, r: SurahReciter) {
                     IconButton(onClick = {
                         val list = m.surahSet.toList()
                         c.audio.playSurahs(m, r.name, list, list.indexOf(s), c.prefs.playbackSpeed)
-                    }, modifier = Modifier.semantics { contentDescription = "تشغيل سورة ${q.sura(s).name}" }) { Icon(Icons.Filled.PlayArrow, null) }
+                    }, modifier = Modifier.semantics { contentDescription = "تشغيل سورة ${q.sura(s).name}" }) { Icon(Icons.Outlined.PlayArrow, null) }
                     if (s in downloaded) {
-                        Icon(Icons.Filled.CheckCircle, "منزّلة", tint = hc.done)
-                        IconButton(onClick = { ReciterCatalog.surahFile(context, m.id, s).delete(); refresh++ }) { Icon(Icons.Filled.Delete, "حذف") }
-                    } else IconButton(onClick = { SurahDownloadWorker.enqueue(context, m.id, intArrayOf(s)) }) { Icon(Icons.Filled.Download, "تنزيل") }
+                        Icon(Icons.Outlined.CheckCircle, "منزّلة", tint = hc.done)
+                        IconButton(onClick = { ReciterCatalog.surahFile(context, m.id, s).delete(); refresh++ }) { Icon(Icons.Outlined.Delete, "حذف") }
+                    } else IconButton(onClick = { SurahDownloadWorker.enqueue(context, m.id, intArrayOf(s)) }) { Icon(Icons.Outlined.Download, "تنزيل") }
                 }
             }
         }

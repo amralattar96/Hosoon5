@@ -4,6 +4,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -54,6 +57,32 @@ class FirstLaunchScreensTest {
         assertEquals(2, app.container.prefs.mushafEdition)
         assertEquals("3:0", tasks.first { it.type == TaskType.NEW_MEMO.id }.units)
         assertEquals(1, runBlocking { app.container.db.profiles().all().size })
+        // The optional «بدأت الحفظ قبل كده؟» card is shown and can be closed.
+        waitText("بدأت الحفظ قبل كده؟")
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("إغلاق")).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("بدأت الحفظ قبل كده؟").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun startingPointFromTheHomeCard() {
+        waitText("بدأت الحفظ قبل كده؟")
+        rule.onAllNodesWithText("حدد نقطة البداية").onFirst().performClick()
+        waitText("المعاينة")
+        // Type page 100 in the page field.
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextClearance()
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("100")
+        waitText("٩٨ صفحة")
+        shot("21_starting_point_preview")
+        rule.onAllNodesWithText("ابدأ من هنا").onFirst().performClick()
+        waitText("انت واقف عند صفحة ١٠٠")
+        rule.waitForIdle(); com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/22_starting_point_confirm.png")
+        rule.onAllNodesWithText("ابدأ من هنا").onLast().performClick()
+        waitText("اليوم ١ من الخطة")
+        val app: HusunApp = ApplicationProvider.getApplicationContext()
+        rule.waitUntil(20_000) { runBlocking { app.container.repo.activeProfile()!!.startingPoint == 100 } }
+        val tasks = runBlocking { app.container.repo.ensureDay(app.container.prefs.activeProfile) }
+        assertEquals("101:0", tasks.first { it.type == TaskType.NEW_MEMO.id }.units)
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("بدأت الحفظ قبل كده؟").fetchSemanticsNodes().isEmpty() }
+        shot("23_home_after_starting_point")
     }
 }
 
