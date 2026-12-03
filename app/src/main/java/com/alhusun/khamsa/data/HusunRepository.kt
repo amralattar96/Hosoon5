@@ -15,6 +15,7 @@ import com.alhusun.khamsa.domain.TaskType
 import com.alhusun.khamsa.domain.pageCount
 import com.alhusun.khamsa.domain.pages
 import com.alhusun.khamsa.quran.QuranData
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -45,6 +46,10 @@ data class ProgressStats(
     val correctTests: Int,
     val totalTests: Int,
 )
+
+const val FIRST_PAGE = 3
+
+private suspend fun AppDatabase.withTransactionCompat(block: suspend () -> Unit) = withTransaction { block() }
 
 class HusunRepository(
     private val context: Context,
@@ -119,6 +124,7 @@ class HusunRepository(
         db.memorized().deleteAll(id)
         db.fortressAlarms().deleteForProfile(id)
         db.testSessions().deleteForProfile(id)
+        db.activityLog().deleteForProfile(id)
         db.halaqa().circles(id).forEach { db.halaqa().deleteEntries(it.id); db.halaqa().deleteCircle(it.id) }
         if (prefs.activeProfile == id) prefs.activeProfile = db.profiles().all().firstOrNull()?.id ?: 0
     }
@@ -339,6 +345,108 @@ class HusunRepository(
         checkBadges(pid)
     }
 
+    // ---------------------------------------------------------------- starting point («نقطة البداية»)
+
+    /** What the plan looks like if the student stopped at Madinah-Mushaf page [page] (3..604) before the app. */
+    data class StartPointPreview(
+        val page: Int,
+        /** pages counted as memorized (3..page) */
+        val memorizedCount: Int,
+        val juz: Int,
+        val sura: Int,
+        /** last ayah on the page (where the student stopped) */
+        val ayah: Int,
+        /** next page to memorize, or null when the whole Quran is memorized (review-only mode) */
+        val nextPage: Int?,
+        val expectedFinish: LocalDate,
+        /** memorized pages after [page] whose mark would be removed (moving the point backward) */
+        val unmarkCount: Int,
+        /** completed juz that would be newly awarded */
+        val newJuz: List<Int>,
+    )
+
+    data class StartPointResult(val awarded: List<BadgeDef>, val unmarked: Int)
+
+    /** Profile and memorized rows as they would be after setting the starting point (nothing is saved). */
+    private suspend fun startPointRows(p: ProfileEntity, page: Int): Pair<List<MemorizedPageEntity>, List<MemorizedPageEntity>> {
+        val today = today().toEpochDay()
+        val rows = db.memorized().all(p.id)
+        val byPage = rows.associateBy { it.page }
+        val removed = rows.filter { it.page > page && it.page >= FIRST_PAGE }
+        val keep = ArrayList<MemorizedPageEntity>()
+        for (b in 1 until FIRST_PAGE) keep += (byPage[b] ?: MemorizedPageEntity(p.id, b, -1, Rating.MASTERED, today, Source.BASE))
+            .copy(seq = -1, source = Source.BASE)
+        // Review order follows the Mushaf, so the near window is the 20 pages right before the front.
+        (FIRST_PAGE..page).forEachIndexed { i, pg ->
+            keep += byPage[pg]?.copy(seq = i) ?: MemorizedPageEntity(p.id, pg, i, Rating.NEEDS_REVIEW, today, Source.PRIOR)
+        }
+        return keep to removed
+    }
+
+    fun startPointDraft(p: ProfileEntity, page: Int) =
+        p.copy(startPage = FIRST_PAGE, firstHalfDone = false, farCursor = 0, startingPoint = page)
+
+    suspend fun previewStartingPoint(pid: Long, page: Int): StartPointPreview {
+        require(page in FIRST_PAGE..QuranData.PAGES)
+        val q = quran()
+        val p = db.profiles().get(pid)!!
+        val (keep, removed) = startPointRows(p, page)
+        val pages = keep.map { it.page }.toSet()
+        val state = MemoState(
+            reviewOrder = keep.filter { it.source != Source.BASE }.sortedBy { it.seq }.map { it.page },
+            remaining = PlanEngine.memorizationSequence(FIRST_PAGE, pages),
+            readingHizb = p.readingHizb, listeningHizb = p.listeningHizb,
+        )
+        val days = PlanEngine.project(today(), state, config(p), { q.juzPages(it) }, { q.hizbPages(it) })
+        val already = completedJuz(pid).toSet()
+        val last = q.pageAyahs(page).last()
+        return StartPointPreview(
+            page = page, memorizedCount = page - FIRST_PAGE + 1, juz = q.juzOfPage(page), sura = last.sura, ayah = last.ayah,
+            nextPage = state.remaining.firstOrNull(), expectedFinish = PlanEngine.expectedCompletion(days) ?: today(),
+            unmarkCount = removed.count { it.source != Source.BASE },
+            newJuz = (1..30).filter { j -> j !in already && q.juzPages(j).all { it in pages } },
+        )
+    }
+
+    /**
+     * Sets the starting point: pages 3..[page] become "memorized before the app" (pages already marked keep
+     * their rating and date), pages after it are unmarked, and today's plan is rebuilt from page+1.
+     * Streaks, task history, tests and reviews are never deleted. Completed-juz badges are awarded once,
+     * silently (the caller shows a single message). The change is written to the activity log.
+     */
+    suspend fun setStartingPoint(pid: Long, page: Int): StartPointResult {
+        require(page in FIRST_PAGE..QuranData.PAGES)
+        val q = quran()
+        val unmarked: Int
+        planMutex.withLock {
+            val p = db.profiles().get(pid) ?: return StartPointResult(emptyList(), 0)
+            val (keep, removed) = startPointRows(p, page)
+            db.withTransactionCompat {
+                removed.forEach { db.memorized().deletePage(pid, it.page) }
+                db.memorized().upsertAll(keep)
+                db.profiles().update(startPointDraft(p, page))
+            }
+            unmarked = removed.count { it.source != Source.BASE }
+            val last = q.pageAyahs(page).last()
+            val before = if (p.startingPoint == 0) "بداية الخطة (صفحة ٣)" else "صفحة ${com.alhusun.khamsa.quran.ar(p.startingPoint)}"
+            db.activityLog().insert(ActivityLogEntity(
+                profileId = pid, time = System.currentTimeMillis(), kind = "start_point",
+                message = "تغيير نقطة البداية من $before إلى صفحة ${com.alhusun.khamsa.quran.ar(page)} — سورة ${q.sura(last.sura).name}، آية ${com.alhusun.khamsa.quran.ar(last.ayah)}" +
+                    if (unmarked > 0) " (أُلغيت علامة ${com.alhusun.khamsa.quran.ar(unmarked)} صفحة)" else "",
+            ))
+        }
+        regenerateDay(pid, today())
+        return StartPointResult(checkBadges(pid, silent = true), unmarked)
+    }
+
+    fun observeActivity(pid: Long) = db.activityLog().observe(pid)
+
+    /** The home card «بدأت الحفظ قبل كده؟» shows while the plan still starts at page 3 with nothing memorized. */
+    suspend fun planStartsFromScratch(pid: Long): Boolean {
+        val p = db.profiles().get(pid) ?: return false
+        return p.startingPoint == 0 && db.memorized().all(pid).none { it.source != Source.BASE }
+    }
+
     // ---------------------------------------------------------------- badges
 
     fun observeBadges(pid: Long) = db.badges().observe(pid)
@@ -436,7 +544,7 @@ class HusunRepository(
         val prior = pages.count { it.source != Source.NEW }
         val proj = projection(p)
         return ProgressStats(
-            memorizedPages = pages.size,
+            memorizedPages = pages.count { it.source != Source.BASE },
             completedJuz = juz,
             percent = pages.size * 100.0 / QuranData.PAGES,
             streak = streak, bestStreak = best,
@@ -445,7 +553,7 @@ class HusunRepository(
             committedDays = committedDays,
             weekPagesNew = wn, weekPagesReviewed = wr, weekCommitment = wc,
             monthPagesNew = mn, monthPagesReviewed = mr, monthCommitment = mc,
-            expectedFinish = PlanEngine.expectedCompletion(proj.days),
+            expectedFinish = PlanEngine.expectedCompletion(proj.days) ?: today,
             weakCount = pages.count { it.rating == Rating.WEAK },
             correctTests = tests.count { it.correct }, totalTests = tests.size,
         )

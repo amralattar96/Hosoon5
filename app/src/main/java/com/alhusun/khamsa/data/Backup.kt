@@ -19,6 +19,7 @@ data class ProfileBackup(
     val circleEntries: List<CircleEntryEntity>,
     val fortressAlarms: List<FortressAlarmEntity> = emptyList(),
     val testSessions: List<TestSessionEntity> = emptyList(),
+    val activityLog: List<ActivityLogEntity> = emptyList(),
 )
 
 @Serializable
@@ -48,6 +49,7 @@ object Backup {
                 circleEntries = circles.flatMap { db.halaqa().entries(it.id) },
                 fortressAlarms = db.fortressAlarms().forProfile(p.id),
                 testSessions = db.testSessions().all(p.id),
+                activityLog = db.activityLog().all(p.id),
             )
         })
     }
@@ -79,6 +81,7 @@ object Backup {
                 pb.tests.forEach { db.tests().insert(it.copy(id = 0, profileId = pid)) }
                 pb.fortressAlarms.forEach { db.fortressAlarms().upsert(it.copy(profileId = pid)) }
                 pb.testSessions.forEach { db.testSessions().insert(it.copy(id = 0, profileId = pid)) }
+                pb.activityLog.forEach { db.activityLog().insert(it.copy(id = 0, profileId = pid)) }
                 for (c in pb.circles) {
                     val cid = db.halaqa().insertCircle(c.copy(id = 0, profileId = pid))
                     pb.circleEntries.filter { it.circleId == c.id }.forEach { db.halaqa().insertEntry(it.copy(id = 0, circleId = cid)) }

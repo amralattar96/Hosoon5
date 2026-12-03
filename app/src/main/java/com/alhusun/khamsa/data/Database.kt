@@ -239,9 +239,25 @@ interface HalaqaDao {
     }
 }
 
+@Dao
+interface ActivityLogDao {
+    @Insert
+    suspend fun insert(e: ActivityLogEntity): Long
+
+    @Query("SELECT * FROM activity_log WHERE profileId = :pid ORDER BY time DESC, id DESC")
+    fun observe(pid: Long): Flow<List<ActivityLogEntity>>
+
+    @Query("SELECT * FROM activity_log WHERE profileId = :pid ORDER BY time, id")
+    suspend fun all(pid: Long): List<ActivityLogEntity>
+
+    @Query("DELETE FROM activity_log WHERE profileId = :pid")
+    suspend fun deleteForProfile(pid: Long)
+}
+
 /** Removes all user data (used by restore). Suspend, so it never runs on the main thread. */
 @Dao
 interface ResetDao {
+    @Query("DELETE FROM activity_log") suspend fun activityLog()
     @Query("DELETE FROM fortress_alarms") suspend fun fortressAlarms()
     @Query("DELETE FROM test_sessions") suspend fun testSessions()
     @Query("DELETE FROM halaqa_entries") suspend fun entries()
@@ -254,16 +270,16 @@ interface ResetDao {
     @Query("DELETE FROM memorized_pages") suspend fun memorized()
     @Query("DELETE FROM profiles") suspend fun profiles()
 
-    suspend fun all() { testSessions(); fortressAlarms(); entries(); circles(); tests(); recordings(); badges(); taskTimes(); tasks(); memorized(); profiles() }
+    suspend fun all() { activityLog(); testSessions(); fortressAlarms(); entries(); circles(); tests(); recordings(); badges(); taskTimes(); tasks(); memorized(); profiles() }
 }
 
 @Database(
     entities = [
         ProfileEntity::class, MemorizedPageEntity::class, TaskEntity::class, TaskTimeEntity::class,
         BadgeEntity::class, RecordingEntity::class, TestResultEntity::class, CircleEntity::class, CircleEntryEntity::class,
-        FortressAlarmEntity::class, TestSessionEntity::class,
+        FortressAlarmEntity::class, TestSessionEntity::class, ActivityLogEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -278,6 +294,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reset(): ResetDao
     abstract fun fortressAlarms(): FortressAlarmDao
     abstract fun testSessions(): TestSessionDao
+    abstract fun activityLog(): ActivityLogDao
 
     companion object {
         /**
@@ -321,7 +338,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** v4 → v5: starting point ("نقطة البداية") and the activity log. Additive only; no data is touched. */
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profiles ADD COLUMN startingPoint INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `activity_log` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileId` INTEGER NOT NULL, " +
+                        "`time` INTEGER NOT NULL, `kind` TEXT NOT NULL, `message` TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_activity_log_profileId` ON `activity_log` (`profileId`)")
+            }
+        }
+
+        val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "husun.db")

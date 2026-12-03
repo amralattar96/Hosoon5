@@ -56,6 +56,9 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "20") val nearPages: Int = 20,
     /** Fortress 5 new memorization minutes per page. */
     @ColumnInfo(defaultValue = "15") val newMemoMinutes: Int = 15,
+    // ---- v5: starting point ("نقطة البداية") ----
+    /** Last Madinah-Mushaf page the student had memorized before the app (3..604); 0 = not set (plan starts at page 3). */
+    @ColumnInfo(defaultValue = "0") val startingPoint: Int = 0,
 )
 
 object Rating {
@@ -222,4 +225,16 @@ data class CircleEntryEntity(
     val streak: Int,
     val updatedAt: Long,
     val isSelf: Boolean = false,
+)
+
+/** v5: activity log (e.g. every change of the starting point). Never cleared by plan changes. */
+@Serializable
+@Entity(tableName = "activity_log", indices = [Index(value = ["profileId"])])
+data class ActivityLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val time: Long,
+    /** "start_point", ... */
+    val kind: String,
+    val message: String,
 )
