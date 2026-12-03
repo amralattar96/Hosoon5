@@ -63,7 +63,7 @@ class ScreensTest {
     @Test fun walkThroughScreens() {
         waitText("اليوم ")
         shot("01_home")
-        rule.onAllNodesWithText(" ابدأ").onFirst().performClick()
+        rule.onAllNodesWithText("ابدأ ورد اليوم").onFirst().performClick()
         waitText("المطلوب اليوم")
         shot("02_task_timer")
         rule.activity.onBackPressedDispatcher.let { rule.runOnUiThread { it.onBackPressed() } }
@@ -150,7 +150,7 @@ class ScreensTest {
         waitText("التحديثات")
         org.junit.Assert.assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تحديث جديد")).fetchSemanticsNodes().size)
         rule.onAllNodesWithText("التحديثات").onFirst().performScrollTo().performClick()
-        waitText("الإصدار ١.١.٠")
+        waitText("الإصدار ١.٢.٠")
         shot("21_updates")
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         waitText("الإعدادات")

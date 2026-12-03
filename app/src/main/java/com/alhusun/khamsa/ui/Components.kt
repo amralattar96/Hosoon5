@@ -149,10 +149,21 @@ fun SectionCard(modifier: Modifier = Modifier, accent: Color? = null, container:
         colors = CardDefaults.cardColors(containerColor = container ?: LocalHusunColors.current.card),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            if (accent != null) Box(Modifier.padding(vertical = 18.dp).width(4.dp).fillMaxHeight().clip(RoundedCornerShape(50)).background(accent))
-            Column(Modifier.padding(16.dp), content = content)
-        }
+        // The accent edge is drawn behind the content (no intrinsic measuring, which squashes FlowRow content).
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        Column(
+            Modifier.fillMaxWidth().then(
+                if (accent == null) Modifier else Modifier.drawBehind {
+                    val w = 4.dp.toPx(); val inset = 18.dp.toPx()
+                    if (size.height > 2 * inset) drawRoundRect(
+                        accent, topLeft = androidx.compose.ui.geometry.Offset(if (rtl) size.width - w else 0f, inset),
+                        size = androidx.compose.ui.geometry.Size(w, size.height - 2 * inset),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2, w / 2),
+                    )
+                }
+            ).padding(start = if (accent != null) 20.dp else 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+            content = content,
+        )
     }
 }
 

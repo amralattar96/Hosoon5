@@ -197,7 +197,8 @@ private fun PagePicker(page: Int, range: IntRange, onChange: (Int) -> Unit) {
                 val n = v.map { ch -> if (ch in '٠'..'٩') '0' + (ch - '٠') else ch }.filter { it.isDigit() }.joinToString("").toIntOrNull()
                 if (n != null && n in range) onChange(n)
             },
-            modifier = Modifier.width(96.dp).padding(start = 8.dp), singleLine = true,
+            modifier = Modifier.padding(start = 8.dp).width(116.dp), singleLine = true,
+            textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("صفحة") },
         )
     }

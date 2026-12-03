@@ -125,6 +125,9 @@ fun HomeScreen(nav: NavHostController) {
         else launch { celebrate(c.repo.completeTask(t.id)) }
     }
 
+    // Read outside the list builder so closing the card recomposes the list.
+    val showStartCard = fromScratch && !c.prefs.startPointCardDismissed(p.id)
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             HomeHeader(
@@ -141,7 +144,7 @@ fun HomeScreen(nav: NavHostController) {
                 next = pending.minByOrNull { it.sortOrder }, onStart = { t -> nav.navigate("task/${t.id}") }, onProgress = { nav.navigate("progress") },
             )
         }
-        if (fromScratch && !c.prefs.startPointCardDismissed(p.id)) item {
+        if (showStartCard) item {
             StartPointCard(onOpen = { nav.navigate("start_point") }, onClose = { c.prefs.dismissStartPointCard(p.id) })
         }
         if (!notifAllowed) item {

@@ -61,8 +61,7 @@ class TestModesScreensTest {
     }
     private fun openTests() {
         waitText("اليوم ")
-        rule.onAllNodesWithText("المزيد").onFirst().performClick()
-        click("اختبار عشوائي من المحفوظ")
+        click("الاختبار", exact = true)
         waitText("اختر الآية التالية")
     }
     private fun sessions() = runBlocking { app.container.db.testSessions().all(pid) }

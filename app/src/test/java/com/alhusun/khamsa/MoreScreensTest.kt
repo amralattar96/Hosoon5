@@ -74,7 +74,7 @@ class FirstLaunchScreensTest {
         shot("21_starting_point_preview")
         rule.onAllNodesWithText("ابدأ من هنا").onFirst().performClick()
         waitText("انت واقف عند صفحة ١٠٠")
-        shot("22_starting_point_confirm")
+        rule.waitForIdle(); com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/22_starting_point_confirm.png")
         rule.onAllNodesWithText("ابدأ من هنا").onLast().performClick()
         waitText("اليوم ١ من الخطة")
         val app: HusunApp = ApplicationProvider.getApplicationContext()
