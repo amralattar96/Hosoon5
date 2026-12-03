@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -126,8 +128,18 @@ class ScreensTest {
         rule.onAllNodesWithText("تعديل الأوراد").onFirst().performScrollTo().performClick()
         waitText("المعاينة")
         shot("20_portions")
-        // Fortress 1 from 2 juz to 1 juz.
-        rule.onAllNodesWithText("جزء").onFirst().performClick()
+        // Fortress 1 from 2 juz to 1 juz: the student types the amount (2 hizb).
+        rule.onNode(androidx.compose.ui.test.hasTestTag("amount_reading")).performTextReplacement("٢")
+        waitText("ختمة كل ٣٠ يومًا")
+        // An amount out of range is flagged and blocks saving until corrected.
+        rule.onNode(androidx.compose.ui.test.hasTestTag("amount_near")).performTextReplacement("500")
+        waitText("صحّح المقادير")
+        rule.onAllNodesWithText("حفظ").onFirst().assertIsNotEnabled()
+        rule.onNode(androidx.compose.ui.test.hasTestTag("amount_near")).performTextReplacement("20")
+        rule.onNode(androidx.compose.ui.test.hasTestTag("amount_new_pages")).performTextReplacement("1.5")
+        rule.onNode(androidx.compose.ui.test.hasTestTag("amount_new_pages")).performTextReplacement("1")
+        rule.waitForIdle()
+        shot("20b_portions_typed")
         rule.onAllNodesWithText("حفظ").onFirst().performClick()
         val app: HusunApp = androidx.test.core.app.ApplicationProvider.getApplicationContext()
         fun todayReading() = runBlocking {

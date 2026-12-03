@@ -2,8 +2,6 @@ package com.alhusun.khamsa.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import com.alhusun.khamsa.ui.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -23,6 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,45 +65,41 @@ fun PortionsScreen(nav: NavHostController) {
     var d by remember(p.id) { mutableStateOf(p) }
     var preview by remember { mutableStateOf<Pair<List<PlannedTask>, LocalDate?>?>(null) }
     LaunchedEffect(d) { preview = c.repo.previewPortions(d) }
+    // Fields whose typed text is not a valid amount; saving waits until they are corrected.
+    val invalid = remember { mutableStateMapOf<String, Boolean>() }
+    val hasInvalid = invalid.values.any { it }
 
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("تعديل الأوراد", onBack = { nav.popBackStack() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("خطة الكتاب هي الأصل، ويمكنك تعديل ورد كل حصن بما يناسب طاقتك. تتغيّر خطة اليوم والمؤقّتات وتاريخ الختم تلقائيًا.",
+            Text("خطة الكتاب هي الأصل، واكتب ورد كل حصن بالمقدار الذي يناسب طاقتك. تتغيّر خطة اليوم والمؤقّتات وتاريخ الختم تلقائيًا.",
                 color = hc.textSecondary, style = MaterialTheme.typography.bodyMedium)
 
             Fortress(1) {
-                Label("القراءة المستمرة يوميًا (حدرًا)")
-                Options(d.readingHizbPerDay, listOf(1 to "حزب", 2 to "جزء", 3 to "جزء ونصف", 4 to "جزءان (الكتاب)", 6 to "٣ أجزاء", 8 to "٤ أجزاء")) { d = d.copy(readingHizbPerDay = it) }
-                Hint(when (d.readingHizbPerDay) { 2 -> "ختمة كل شهر"; 4 -> "ختمة كل ١٥ يومًا"; else -> "ختمة كل ${ar((60 + d.readingHizbPerDay - 1) / d.readingHizbPerDay)} يومًا" })
-                Label("الاستماع المنهجي يوميًا")
-                Options(d.listeningHizbPerDay, listOf(1 to "حزب (الكتاب)", 2 to "حزبان", 3 to "٣ أحزاب", 4 to "جزءان")) { d = d.copy(listeningHizbPerDay = it) }
+                Amount("القراءة المستمرة يوميًا (حدرًا)", "reading", d.readingHizbPerDay, 1..60, "حزب", book = 4, invalid,
+                    hint = { v -> juzText(v) + " — " + if (v >= 60) "ختمة كل يوم" else "ختمة كل ${ar((60 + v - 1) / v)} يومًا" }) { d = d.copy(readingHizbPerDay = it) }
+                Amount("الاستماع المنهجي يوميًا", "listening", d.listeningHizbPerDay, 1..60, "حزب", book = 1, invalid, hint = ::juzText) { d = d.copy(listeningHizbPerDay = it) }
             }
             Fortress(2) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("التحضير الأسبوعي (صفحات الأسبوع القادم)", Modifier.weight(1f), fontWeight = FontWeight.Bold)
                     Switch(d.weeklyPrep, { d = d.copy(weeklyPrep = it) })
                 }
-                Label("التحضير الليلي: مدة التكرار قبل النوم")
-                Amount(d.nightlyPrepMinutes, listOf(5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د", 30 to "٣٠ د")) { d = d.copy(nightlyPrepMinutes = it) }
-                Label("التحضير الليلي: عدد مرات الاستماع")
-                Amount(d.nightlyListenTimes, listOf(3 to "٣", 5 to "٥", 7 to "٧", 10 to "١٠ (الكتاب)", 15 to "١٥")) { d = d.copy(nightlyListenTimes = it) }
-                Label("التحضير القبلي قبل الحفظ")
-                Amount(d.prePrepMinutes, listOf(5 to "٥ د", 10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د")) { d = d.copy(prePrepMinutes = it) }
+                Amount("التحضير الليلي: مدة التكرار قبل النوم", "nightly_minutes", d.nightlyPrepMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(nightlyPrepMinutes = it) }
+                Amount("التحضير الليلي: عدد مرات الاستماع", "nightly_times", d.nightlyListenTimes, 1..50, "مرة", book = 10, invalid) { d = d.copy(nightlyListenTimes = it) }
+                Amount("التحضير القبلي قبل الحفظ", "pre_prep", d.prePrepMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(prePrepMinutes = it) }
             }
             Fortress(3) {
-                Label("مراجعة البعيد: صفحات كل أنبوب (يوميًا)")
-                Amount(d.farPagesPerDay, listOf(10 to "١٠", 20 to "٢٠ (جزء)", 30 to "٣٠", 40 to "٤٠ (الكتاب)", 60 to "٦٠", 80 to "٨٠")) { d = d.copy(farPagesPerDay = it) }
+                Amount("مراجعة البعيد: صفحات كل أنبوب (يوميًا)", "far", d.farPagesPerDay, 5..300, "صفحة", book = 40, invalid, step = 5,
+                    hint = { v -> "نحو ${ar((v + 10) / 20)} جزء — قرابة ${ar(v)} دقيقة" }) { d = d.copy(farPagesPerDay = it) }
             }
             Fortress(4) {
-                Label("مراجعة القريب: الصفحات الملاصقة لصفحة الحفظ")
-                Amount(d.nearPages, listOf(5 to "٥", 10 to "١٠", 15 to "١٥", 20 to "٢٠ (الكتاب)", 30 to "٣٠", 40 to "٤٠")) { d = d.copy(nearPages = it) }
+                Amount("مراجعة القريب: الصفحات الملاصقة لصفحة الحفظ", "near", d.nearPages, 1..100, "صفحة", book = 20, invalid) { d = d.copy(nearPages = it) }
             }
             Fortress(5) {
-                Label("سرعة الحفظ اليومية")
-                Options(d.halfPagesPerDay, listOf(1 to "نصف صفحة", 2 to "صفحة (الكتاب)", 3 to "صفحة ونصف", 4 to "صفحتان")) { d = d.copy(halfPagesPerDay = it) }
-                Label("وقت حفظ الصفحة")
-                Amount(d.newMemoMinutes, listOf(10 to "١٠ د", 15 to "١٥ د (الكتاب)", 20 to "٢٠ د", 30 to "٣٠ د")) { d = d.copy(newMemoMinutes = it) }
+                Amount("مقدار الحفظ اليومي", "new_pages", d.halfPagesPerDay, 1..40, "صفحة", book = 2, invalid, halves = true,
+                    hint = { v -> "يمكن كتابة أنصاف الصفحات، مثل ١٫٥" + if (v > 4) " — مقدار كبير، تأكّد أنه يناسب طاقتك" else "" }) { d = d.copy(halfPagesPerDay = it) }
+                Amount("وقت حفظ الصفحة", "new_minutes", d.newMemoMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(newMemoMinutes = it) }
             }
 
             preview?.let { (tasks, finish) ->
@@ -111,11 +110,12 @@ fun PortionsScreen(nav: NavHostController) {
                 }
             }
         }
+        if (hasInvalid) Text("صحّح المقادير المعلَّمة بالأحمر قبل الحفظ", Modifier.padding(horizontal = 16.dp), color = hc.missed, style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.alhusun.khamsa.ui.SecondaryButton("خطة الكتاب", { d = d.withBookPortions() }, Modifier.weight(1f))
             com.alhusun.khamsa.ui.PrimaryButton("حفظ", {
                 launch { c.repo.updateProfile(d); c.scheduler.rescheduleAll(); nav.popBackStack() }
-            }, Modifier.weight(1f), enabled = d != p)
+            }, Modifier.weight(1f), enabled = d != p && !hasInvalid)
         }
     }
 }
@@ -134,27 +134,76 @@ private fun Fortress(n: Int, content: @Composable () -> Unit) {
 }
 
 @Composable private fun Label(t: String) = Text(t, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-@Composable private fun Hint(t: String) = Text(t, fontSize = 12.sp, color = LocalHusunColors.current.textSecondary)
+@Composable private fun Hint(t: String, color: androidx.compose.ui.graphics.Color = LocalHusunColors.current.textSecondary) = Text(t, fontSize = 12.sp, color = color, modifier = Modifier.padding(top = 2.dp))
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Options(value: Int, options: List<Pair<Int, String>>, onPick: (Int) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-        options.forEach { (v, l) -> com.alhusun.khamsa.ui.HusunChip(value == v, l, { onPick(v) }) }
-    }
+private fun juzText(hizb: Int): String = when {
+    hizb == 1 -> "نصف جزء"
+    hizb % 2 == 0 -> "${ar(hizb / 2)} جزء"
+    else -> "${ar(hizb / 2)} جزء ونصف"
 }
 
-/** Quantity editor (− / +) stepping through the allowed amounts. */
+/** Reads digits typed in Arabic-Indic or Latin, with "٫" "," or "." as the decimal mark. */
+internal fun parseAmount(text: String): Double? {
+    val t = text.trim().map { ch ->
+        when (ch) { in '٠'..'٩' -> '0' + (ch - '٠'); in '۰'..'۹' -> '0' + (ch - '۰'); '٫', ',', '،' -> '.'; else -> ch }
+    }.joinToString("")
+    if (t.isEmpty() || t.count { it == '.' } > 1 || t.any { !it.isDigit() && it != '.' }) return null
+    return t.toDoubleOrNull()
+}
+
+/** Formats an amount; with [halves] the value counts half units (3 → "١٫٥"). */
+internal fun formatAmount(v: Int, halves: Boolean): String =
+    if (!halves) ar(v) else if (v % 2 == 0) ar(v / 2) else ar(v / 2) + "٫٥"
+
+/** Converts typed text to a stored amount, or null if it is not a valid amount in [range]. */
+internal fun amountOf(text: String, range: IntRange, halves: Boolean): Int? {
+    val x = parseAmount(text) ?: return null
+    val v = if (halves) (x * 2).let { if (it != Math.floor(it)) return null else it.toInt() }
+    else if (x != Math.floor(x)) return null else x.toInt()
+    return v.takeIf { it in range }
+}
+
+/**
+ * Free amount editor: the student types any amount (Arabic or Latin digits); − / + adjust it by [step].
+ * Values outside [range] are shown in red and are not applied.
+ */
 @Composable
-private fun Amount(value: Int, options: List<Pair<Int, String>>, onPick: (Int) -> Unit) {
-    val i = options.indexOfFirst { it.first == value }.let { if (it < 0) options.indexOfFirst { o -> o.first > value }.coerceAtLeast(0) else it }
+private fun Amount(
+    label: String, key: String, value: Int, range: IntRange, unit: String, book: Int,
+    invalid: MutableMap<String, Boolean>, step: Int = 1, halves: Boolean = false,
+    hint: ((Int) -> String)? = null, onValue: (Int) -> Unit,
+) {
+    val hc = LocalHusunColors.current
+    var text by remember(key) { mutableStateOf(formatAmount(value, halves)) }
+    // Follow outside changes (e.g. «خطة الكتاب») without reformatting what the student is typing.
+    LaunchedEffect(value) { if (amountOf(text, range, halves) != value) { text = formatAmount(value, halves); invalid[key] = false } }
+    val typed = amountOf(text, range, halves)
+    val error = typed == null
+    fun set(v: Int) { val c = v.coerceIn(range); text = formatAmount(c, halves); invalid[key] = false; onValue(c) }
+
+    Label(label)
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(options.getOrNull(options.indexOfFirst { it.first == value })?.second?.takeIf { "الكتاب" in it }?.let { "خطة الكتاب" } ?: "",
-            Modifier.weight(1f), fontSize = 12.sp, color = LocalHusunColors.current.textSecondary)
-        com.alhusun.khamsa.ui.Stepper(
-            options.firstOrNull { it.first == value }?.second?.substringBefore(" (") ?: ar(value),
-            onMinus = { if (i > 0) onPick(options[i - 1].first) }, onPlus = { if (i < options.lastIndex) onPick(options[i + 1].first) },
-            minusEnabled = i > 0, plusEnabled = i < options.lastIndex,
+        com.alhusun.khamsa.ui.StepButton("−", "إنقاص: $label", (typed ?: value) > range.first) { set((typed ?: value) - step) }
+        OutlinedTextField(
+            text,
+            { t ->
+                // Show what is typed in Arabic-Indic digits, like the rest of the app.
+                text = ar(t.take(6)).map { if (it == '.' || it == ',' || it == '،') '٫' else it }.joinToString("")
+                val v = amountOf(text, range, halves)
+                invalid[key] = v == null
+                if (v != null) onValue(v)
+            },
+            Modifier.weight(1f).padding(horizontal = 8.dp).testTag("amount_$key"),
+            singleLine = true, isError = error,
+            textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
+            suffix = { Text(unit, color = hc.textSecondary) },
+            keyboardOptions = KeyboardOptions(keyboardType = if (halves) KeyboardType.Decimal else KeyboardType.Number),
         )
+        com.alhusun.khamsa.ui.StepButton("+", "زيادة: $label", (typed ?: value) < range.last) { set((typed ?: value) + step) }
+    }
+    if (error) Hint("اكتب رقمًا من ${formatAmount(range.first, halves)} إلى ${formatAmount(range.last, halves)}" + if (halves) " (صحيح أو بنصف)" else "", hc.missed)
+    else {
+        val parts = listOfNotNull(hint?.invoke(typed!!), if (typed == book) "خطة الكتاب" else "الكتاب: ${formatAmount(book, halves)}")
+        Hint(parts.joinToString(" • "))
     }
 }
