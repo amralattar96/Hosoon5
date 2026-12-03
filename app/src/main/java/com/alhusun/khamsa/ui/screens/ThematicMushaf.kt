@@ -185,3 +185,72 @@ fun ThemeChip(t: Theme, medium: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).background(ThemeTints.tint(t.colorIndex, hc.dark, medium))
         .border(1.dp, ThemeTints.border(t.colorIndex, hc.dark), RoundedCornerShape(5.dp)))
 }
+
+/** The theme part of the verse sheet: chip, title and range of the verse's segment. */
+@Composable
+fun ThemeSheetInfo(t: Theme, medium: Boolean) {
+    val hc = LocalHusunColors.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        ThemeChip(t, medium)
+        Text(t.title, Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(themeRange(t), fontSize = 13.sp, color = hc.textSecondary)
+    }
+}
+
+/** One theme in a list (surah index, search results): chip, title, «سورة … الآيات …». */
+@Composable
+private fun ThemeListRow(q: QuranData, t: Theme, medium: Boolean, showSura: Boolean, onClick: () -> Unit) {
+    val hc = LocalHusunColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ThemeChip(t, medium)
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(t.title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text((if (showSura) "سورة ${q.sura(t.sura).name} • " else "") + themeRange(t), fontSize = 12.sp, color = hc.textSecondary)
+        }
+    }
+}
+
+/** «موضوعات السورة»: every theme segment of [sura], in order; tapping one opens its first page and highlights it. */
+@Composable
+fun SurahThemesDialog(q: QuranData, themes: ThemeData, sura: Int, medium: Boolean, onDismiss: () -> Unit, onPick: (Theme) -> Unit) {
+    val list = remember(sura) { themes.ofSura(sura) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("موضوعات سورة ${q.sura(sura).name}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("${ar(list.size)} ${if (list.size in 3..10) "مواضيع" else "موضوع"}", color = LocalHusunColors.current.textSecondary, fontSize = 13.sp)
+                list.forEach { t -> ThemeListRow(q, t, medium, showSura = false) { onPick(t) } }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("إغلاق") } },
+    )
+}
+
+/** Theme search opened from the top bar (in place of the page): partial, diacritics-insensitive match on titles. */
+@Composable
+fun ThemeSearchPanel(q: QuranData, themes: ThemeData, medium: Boolean, modifier: Modifier, onDismiss: () -> Unit, onPick: (Theme) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val results = remember(query) { themes.search(query) }
+    val hc = LocalHusunColors.current
+    Column(modifier.fillMaxWidth().background(hc.card).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("البحث في الموضوعات", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("إغلاق") }
+        }
+        androidx.compose.material3.OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth().testTag("theme_search"), singleLine = true,
+            placeholder = { Text("مثال: أصحاب الكهف، الصبر، الجنة") },
+        )
+        if (query.isNotBlank()) Text(
+            if (results.isEmpty()) "لا توجد نتائج" else "${ar(results.size)} نتيجة",
+            Modifier.padding(vertical = 6.dp), color = hc.textSecondary, fontSize = 13.sp,
+        )
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            items(results.size) { i -> ThemeListRow(q, results[i], medium, showSura = true) { onPick(results[i]) } }
+        }
+    }
+}

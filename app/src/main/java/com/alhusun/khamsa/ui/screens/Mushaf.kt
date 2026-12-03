@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -174,6 +175,14 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
     val themes = if (thematic) remember { c.themes } else null
     // «مصحف التفسير الموضوعي»: the highlighted theme segment (legend tap); other verses dim.
     var focus by remember { mutableStateOf<com.alhusun.khamsa.quran.Theme?>(null) }
+    var themesOfSura by remember { mutableStateOf<Int?>(null) }
+    var themeSearch by remember { mutableStateOf(false) }
+    /** Opens the first page of [t] and highlights the segment. */
+    fun goToTheme(t: com.alhusun.khamsa.quran.Theme) {
+        focus = t
+        val sp = q.pageOf(t.sura, t.from)
+        if (sp != page) scope.launch { pager.scrollToPage(sp - 1) }
+    }
 
     LaunchedEffect(page) { c.prefs.lastPage = page }
     // Follow the recitation to the next page.
@@ -186,23 +195,28 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
     Column(Modifier.fillMaxSize().background(hc.page)) {
         // Top bar: dark green, cream text, gold page medallion.
         val onBar = com.alhusun.khamsa.ui.HusunPalette.Cream
+        // One more icon (theme search) in the thematic edition: slightly narrower buttons keep the title readable.
+        val ib = if (thematic) Modifier.size(40.dp) else Modifier
         Row(
             Modifier.fillMaxWidth().background(if (hc.dark) com.alhusun.khamsa.ui.HusunPalette.NightSurface else com.alhusun.khamsa.ui.HusunPalette.Green)
                 .statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { showIndex = true }) { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, "الفهرس", tint = onBar) }
-            IconButton(onClick = { nav.navigate("library") }) { Icon(Icons.AutoMirrored.Outlined.LibraryBooks, "المصاحف والقرّاء", tint = onBar) }
+            IconButton(modifier = ib, onClick = { showIndex = true }) { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, "الفهرس", tint = onBar) }
+            IconButton(modifier = ib, onClick = { nav.navigate("library") }) { Icon(Icons.AutoMirrored.Outlined.LibraryBooks, "المصاحف والقرّاء", tint = onBar) }
+            if (thematic) IconButton(modifier = ib, onClick = { themeSearch = true }) { Icon(Icons.Outlined.Search, "البحث في الموضوعات", tint = onBar) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("سورة " + q.surasOnPage(page).joinToString(" • ") { q.sura(it).name }, fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, color = onBar)
-                Text("الجزء ${ar(q.juzOfPage(page))} • الحزب ${ar(q.hizbOfPage(page))}", fontSize = 12.sp, color = onBar.copy(alpha = 0.75f))
+                Text("سورة " + q.surasOnPage(page).joinToString(" • ") { q.sura(it).name }, fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = if (thematic) 15.sp else 17.sp,
+                    maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = onBar)
+                Text(if (thematic) "ج ${ar(q.juzOfPage(page))} • ح ${ar(q.hizbOfPage(page))}" else "الجزء ${ar(q.juzOfPage(page))} • الحزب ${ar(q.hizbOfPage(page))}",
+                    fontSize = 12.sp, maxLines = 1, softWrap = false, color = onBar.copy(alpha = 0.75f))
             }
             PageMedallion(page)
-            IconButton(onClick = { memoMode = !memoMode; revealed.clear() }) {
+            IconButton(modifier = ib, onClick = { memoMode = !memoMode; revealed.clear() }) {
                 Icon(if (memoMode) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, "وضع التسميع", tint = if (memoMode) hc.gold else onBar)
             }
-            IconButton(onClick = { showDisplay = true }) { Icon(Icons.Outlined.TextFields, "إعدادات العرض", tint = onBar) }
-            IconButton(onClick = { c.prefs.theme = if (hc.dark) 1 else 2 }) { Icon(if (hc.dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, "الوضع الليلي", tint = onBar) }
+            IconButton(modifier = ib, onClick = { showDisplay = true }) { Icon(Icons.Outlined.TextFields, "إعدادات العرض", tint = onBar) }
+            IconButton(modifier = ib, onClick = { c.prefs.theme = if (hc.dark) 1 else 2 }) { Icon(if (hc.dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, "الوضع الليلي", tint = onBar) }
         }
         task?.let { TaskBanner(q, it) { pg -> scope.launch { pager.animateScrollToPage(pg - 1) } } }
         if (memoMode) MemoBar(
@@ -214,7 +228,10 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
             TextButton(onClick = { showLegend = !showLegend }) { Text(if (showLegend) "إخفاء دليل ألوان التجويد" else "دليل ألوان التجويد") }
             if (showLegend) TajweedLegend()
         }
-        HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1, key = { it }) { idx ->
+        if (themes != null && themeSearch) ThemeSearchPanel(q, themes, c.prefs.themeTintMedium, Modifier.weight(1f), onDismiss = { themeSearch = false }) { t ->
+            themeSearch = false; selected = null; goToTheme(t)
+        }
+        else HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1, key = { it }) { idx ->
             val pg = idx + 1
             val visible: Set<AyahKey>? = if (!memoMode) null else q.pageAyahs(pg).take(revealed[pg] ?: 0).map { it.key }.toSet()
             val hidden: (AyahKey) -> Boolean = { k -> visible != null && k !in visible }
@@ -224,14 +241,8 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
                 showLegend = c.prefs.themeLegend, legendCollapsed = c.prefs.themeLegendCollapsed(p.id),
                 onToggleLegend = { c.prefs.setThemeLegendCollapsed(p.id, !c.prefs.themeLegendCollapsed(p.id)) },
                 onSelect = { selected = it },
-                onLegendTap = { t ->
-                    if (focus == t) focus = null else {
-                        // A segment that starts on an earlier page: go to its first page, then highlight it.
-                        val startPage = q.pageOf(t.sura, t.from)
-                        if (startPage != pg) scope.launch { pager.animateScrollToPage(startPage - 1) }
-                        focus = t
-                    }
-                },
+                // A segment that starts on another page: go to its first page, then highlight it.
+                onLegendTap = { t -> if (focus == t) focus = null else goToTheme(t) },
             )
             else if (textMode) TextPage(q, pg, textScale, highlight, selected, hidden, edition) { selected = it }
             else MushafPage(q, pg, highlight, selected, hidden, basmalaPlaying = audio.active && audio.basmala && audio.current?.let { q.pageOf(it.sura, 1) == pg } == true) { selected = it }
@@ -241,6 +252,18 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
             Surface(color = hc.card, shadowElevation = 4.dp) {
                 Column(Modifier.fillMaxWidth().padding(8.dp)) {
                     Text("${q.sura(k.sura).name} — الآية ${ar(k.ayah)}", fontWeight = FontWeight.Bold)
+                    val kt = themes?.of(k.sura, k.ayah)
+                    if (kt != null) {
+                        ThemeSheetInfo(kt, c.prefs.themeTintMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { selected = AyahKey(kt.sura, kt.from); goToTheme(kt) }) { Text("بداية الموضوع") }
+                            TextButton(onClick = { themesOfSura = kt.sura }) { Text("موضوعات السورة") }
+                            TextButton(onClick = {
+                                // M12 «نقطة البداية»: the pages before this verse's page count as memorized.
+                                nav.navigate("start_point?page=${q.pageOf(k.sura, k.ayah) - 1}"); selected = null
+                            }) { Text("ابدأ الحفظ من هنا") }
+                        }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = {
                             c.audio.play(listOf(k), p.reciter, "${q.sura(k.sura).name} ${ar(k.ayah)}", repeatEach = 1, repeatAll = repeatAyah.let { if (it == 0) 0 else it }, speed = c.prefs.playbackSpeed)
@@ -272,6 +295,9 @@ fun MushafScreen(nav: NavHostController, initialPage: Int, taskId: Long) {
         )
     }
 
+    if (themes != null) themesOfSura?.let { s ->
+        SurahThemesDialog(q, themes, s, c.prefs.themeTintMedium, onDismiss = { themesOfSura = null }) { t -> themesOfSura = null; selected = null; goToTheme(t) }
+    }
     if (showIndex) IndexDialog(q, onDismiss = { showIndex = false }) { pg -> showIndex = false; scope.launch { pager.scrollToPage(pg - 1) } }
     if (showDisplay) AlertDialog(
         onDismissRequest = { showDisplay = false },

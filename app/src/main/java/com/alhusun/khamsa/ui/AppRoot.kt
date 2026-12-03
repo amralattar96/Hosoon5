@@ -256,7 +256,9 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("focus") { com.alhusun.khamsa.ui.screens.FocusScreen(nav) }
             composable("fortress_alarms") { com.alhusun.khamsa.ui.screens.FortressAlarmsScreen(nav) }
             composable("updates") { com.alhusun.khamsa.ui.screens.UpdatesScreen(nav) }
-            composable("start_point") { com.alhusun.khamsa.ui.screens.StartingPointScreen(nav) }
+            composable("start_point?page={page}", arguments = listOf(navArgument("page") { type = NavType.IntType; defaultValue = 0 })) {
+                com.alhusun.khamsa.ui.screens.StartingPointScreen(nav, it.arguments?.getInt("page") ?: 0)
+            }
             composable("portions") { com.alhusun.khamsa.ui.screens.PortionsScreen(nav) }
         }
     }

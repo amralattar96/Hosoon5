@@ -10,14 +10,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alhusun.khamsa.quran.AyahKey
 import com.alhusun.khamsa.quran.ar
-import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,7 +45,7 @@ class ThematicMushafTest {
     }
 
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
-    private fun shot(name: String) { rule.waitForIdle(); rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png") }
+    private fun shot(name: String) { rule.waitForIdle(); captureScreenRoboImage("build/outputs/roborazzi/$name.png") }
     private fun waitText(t: String) = rule.waitUntil(30_000) { rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun alJathiyahPageIsTintedWithItsLegend() {
@@ -76,6 +77,52 @@ class ThematicMushafTest {
         val pid = runBlocking { app.container.repo.activeProfile()!!.id }
         assertTrue(app.container.prefs.themeLegendCollapsed(pid))
         waitText(ar(onPage.size) + (if (onPage.size in 3..10) " مواضيع" else " موضوع"))
+    }
+
+    @Test fun verseSheetSurahThemesAndSearch() {
+        waitText("اليوم ")
+        rule.onAllNodesWithText("المصحف").onFirst().performClick()
+        waitText("التفسير الموضوعي")
+        val q = runBlocking { app.container.quran() }
+        val th = app.container.themes
+        // Tapping a verse opens its sheet with the theme title, range and the theme actions; existing actions stay.
+        rule.onAllNodes(hasTestTag("thematic_text") and hasAnyAncestor(hasTestTag("thematic_page_499"))).onLast().performClick()
+        waitText("بداية الموضوع")
+        for (t in listOf("موضوعات السورة", "ابدأ الحفظ من هنا", "تكرار الآية", "تشغيل من هنا", "تسجيل تلاوتي")) waitText(t)
+        shot("43_thematic_sheet")
+        // «موضوعات السورة»: Al-Jathiyah's index; picking its last theme opens that theme's first page.
+        rule.onAllNodesWithText("موضوعات السورة").onFirst().performClick()
+        waitText("موضوعات سورة الجاثية")
+        shot("44_thematic_surah_index")
+        val last = th.ofSura(45).last()
+        rule.onAllNodesWithText(last.title).onFirst().performScrollTo().performClick()
+        rule.waitUntil(10_000) { app.container.prefs.lastPage == q.pageOf(45, last.from) }
+        // Theme search from the top bar: diacritics/hamza-insensitive, partial.
+        rule.onAllNodes(hasContentDescription("البحث في الموضوعات")).onFirst().performClick()
+        rule.onAllNodes(hasTestTag("theme_search")).onFirst().performTextInput("اصحاب الكَهف")
+        val hit = th.search("أصحاب الكهف").first { it.sura == 18 }
+        waitText(hit.title)
+        shot("45_thematic_search")
+        rule.onAllNodesWithText(hit.title).onFirst().performClick()
+        rule.waitUntil(10_000) { app.container.prefs.lastPage == q.pageOf(18, hit.from) }
+        // The found theme is highlighted in the legend of its page.
+        rule.waitUntil(10_000) {
+            rule.onAllNodes(androidx.compose.ui.test.isSelectable() and hasText(hit.title)).fetchSemanticsNodes().any {
+                it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Selected) { false }
+            }
+        }
+    }
+
+    @Test fun startMemorizingFromAVerse() {
+        app.container.prefs.lastPage = 300
+        waitText("اليوم ")
+        rule.onAllNodesWithText("المصحف").onFirst().performClick()
+        waitText("التفسير الموضوعي")
+        rule.onAllNodes(hasTestTag("thematic_text") and hasAnyAncestor(hasTestTag("thematic_page_300"))).onFirst().performClick()
+        rule.onAllNodesWithText("ابدأ الحفظ من هنا").onFirst().performClick()
+        // The M12 «نقطة البداية» screen opens on the page before the verse's page, with its preview.
+        waitText("نقطة البداية")
+        waitText(ar(299))
     }
 
     @Test fun nightModeAndMediumTint() {

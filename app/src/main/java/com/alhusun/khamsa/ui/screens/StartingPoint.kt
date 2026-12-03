@@ -84,14 +84,20 @@ private enum class PickBy(val label: String) { PAGE("برقم الصفحة"), JU
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StartingPointScreen(nav: NavHostController) {
+fun StartingPointScreen(nav: NavHostController, preset: Int = 0) {
     val c = LocalContainer.current
     val p = LocalProfile.current
     val q = LocalQuran.current
     val hc = LocalHusunColors.current
     val launch = rememberLaunch()
     val snackbar = LocalSnackbar.current
-    val initial = if (p.startingPoint in FIRST_PAGE..QuranData.PAGES) p.startingPoint else FIRST_PAGE
+    // [preset]: opened from a verse («ابدأ الحفظ من هنا»): the pages before that verse's page count as memorized.
+    val initial = when {
+        preset in FIRST_PAGE..QuranData.PAGES -> preset
+        preset in 1 until FIRST_PAGE -> FIRST_PAGE
+        p.startingPoint in FIRST_PAGE..QuranData.PAGES -> p.startingPoint
+        else -> FIRST_PAGE
+    }
     var by by remember { mutableStateOf(PickBy.PAGE) }
     var page by remember { mutableIntStateOf(initial) }
     // The chosen ayah when picking by sura and ayah (otherwise the last ayah of the page).
