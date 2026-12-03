@@ -87,7 +87,7 @@ object Notifications {
             .setAutoCancel(true)
             .setCategory(if (alarmStyle && !followUp) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setPriority(if (followUp) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
-            .setColor(0xFF1B6B52.toInt())
+            .setColor(0xFF0D4834.toInt())
         if (type != TaskType.NEW_MEMO) {
             b.addAction(0, "تم ✓", actionIntent(context, ReminderReceiver.ACTION_DONE, profile.id, task))
         }
@@ -125,7 +125,7 @@ object Notifications {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setColor(0xFF1B6B52.toInt())
+            .setColor(0xFF0D4834.toInt())
             .build()
         try { NotificationManagerCompat.from(context).notify(id, n) } catch (_: SecurityException) {}
     }

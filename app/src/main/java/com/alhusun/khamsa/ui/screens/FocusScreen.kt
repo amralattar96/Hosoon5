@@ -19,7 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import com.alhusun.khamsa.ui.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -117,7 +117,7 @@ fun FocusScreen(nav: NavHostController) {
                         Button(onClick = { confirmEnd = true }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = hc.missed)) { Text("إنهاء الجلسة الآن") }
                     } else {
                         Text("مدة الجلسة", fontWeight = FontWeight.Bold)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(30, 60, 90, 120).forEach { m -> FilterChip(minutes == m && custom.isBlank(), { minutes = m; custom = "" }, label = { Text("${ar(m)} دقيقة") }) }
                         }
                         OutlinedTextField(custom, { custom = it.filter(Char::isDigit).take(3) }, label = { Text("مدة أخرى بالدقائق") }, singleLine = true,

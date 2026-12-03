@@ -24,10 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -250,7 +250,7 @@ fun RecordingsScreen(nav: NavHostController, page: Int) {
                     else { pending = true; permission.launch(Manifest.permission.RECORD_AUDIO) }
                 },
                 containerColor = if (recording) hc.missed else MaterialTheme.colorScheme.primaryContainer,
-            ) { Icon(if (recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord, if (recording) "إيقاف" else "تسجيل", tint = if (recording) androidx.compose.ui.graphics.Color.White else hc.missed) }
+            ) { Icon(if (recording) Icons.Outlined.Stop else Icons.Outlined.FiberManualRecord, if (recording) "إيقاف" else "تسجيل", tint = if (recording) androidx.compose.ui.graphics.Color.White else hc.missed) }
             if (recording) Text("جارٍ التسجيل ${ar("%d:%02d".format(elapsed / 60000, (elapsed / 1000) % 60))}", color = hc.missed)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             FilledTonalButton(onClick = { nav.openMushaf(targetPage) }) { Text("افتح الصفحة في المصحف") }
@@ -264,13 +264,13 @@ fun RecordingsScreen(nav: NavHostController, page: Int) {
                         IconButton(onClick = {
                             if (playing == f.absolutePath) { player.stop(); playing = null }
                             else if (f.exists()) { player.play(f) { playing = null }; playing = f.absolutePath }
-                        }) { Icon(if (playing == f.absolutePath) Icons.Filled.Stop else Icons.Filled.PlayArrow, "تشغيل") }
+                        }) { Icon(if (playing == f.absolutePath) Icons.Outlined.Stop else Icons.Outlined.PlayArrow, "تشغيل") }
                         Column(Modifier.weight(1f)) {
                             Text(q.pageLabel(r.page), fontWeight = FontWeight.Bold)
                             val d = Instant.ofEpochMilli(r.createdAt).atZone(ZoneId.systemDefault())
                             Text("${Dates.short(d.toLocalDate())} • ${ar("%d:%02d".format(r.durationMs / 60000, (r.durationMs / 1000) % 60))}", fontSize = 13.sp)
                         }
-                        IconButton(onClick = { if (playing == f.absolutePath) player.stop(); launch { c.repo.deleteRecording(r) } }) { Icon(Icons.Filled.Delete, "حذف") }
+                        IconButton(onClick = { if (playing == f.absolutePath) player.stop(); launch { c.repo.deleteRecording(r) } }) { Icon(Icons.Outlined.Delete, "حذف") }
                     }
                 }
             }

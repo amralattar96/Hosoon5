@@ -83,13 +83,24 @@ class ScreensTest {
         tab("شهري")
         shot("06_plan_monthly")
 
-        tab("التقدّم")
+        tab("الاختبار")
+        waitText("اختر الآية التالية")
+        shot("07a_test_modes")
+
+        // Progress moved into "المزيد" (the bottom bar now has the Test tab).
+        tab("المزيد")
+        rule.onAllNodesWithText("التقدّم والإنجاز").onFirst().performScrollTo().performClick()
         waitText("المستوى")
         shot("07_progress")
-
-        tab("المزيد")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitText("نقطة البداية")
         shot("08_more")
-        rule.onAllNodesWithText("الأوسمة والشهادات").onFirst().performClick()
+        rule.onAllNodesWithText("نقطة البداية").onFirst().performScrollTo().performClick()
+        waitText("المعاينة")
+        shot("08b_starting_point")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitText("الأوسمة والشهادات")
+        rule.onAllNodesWithText("الأوسمة والشهادات").onFirst().performScrollTo().performClick()
         waitText("وسام الهدى")
         shot("09_badges")
     }

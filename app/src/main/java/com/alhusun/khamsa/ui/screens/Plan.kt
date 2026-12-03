@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,8 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -39,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -117,15 +120,20 @@ fun PlanScreen(nav: NavHostController) {
             return@Column
         }
         val finish = PlanEngine.expectedCompletion(proj.days)
-        SectionCard(Modifier.padding(horizontal = 12.dp)) {
+        SectionCard(Modifier.padding(horizontal = 16.dp)) {
             if (finish == null) Text("أتممت الحفظ — الجدول يعرض المراجعة فقط.", fontWeight = FontWeight.Bold)
             else {
                 Text("الختم المتوقع بإذن الله", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${Dates.gregorian(finish)} — ${Dates.hijri(finish)}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                Text("${Dates.gregorian(finish)} — ${Dates.hijri(finish)}", style = MaterialTheme.typography.titleLarge, color = if (LocalHusunColors.current.dark) LocalHusunColors.current.goldLight else MaterialTheme.colorScheme.primary)
                 Text("بقي ${ar(proj.days.size)} يومًا من الحفظ بسرعة " + when (p.halfPagesPerDay) { 1 -> "نصف صفحة"; 4 -> "صفحتين"; else -> "صفحة" } + " يوميًا. يُعاد الحساب تلقائيًا عند تغيير السرعة أو فوات يوم.", fontSize = 13.sp)
             }
         }
-        TabRow(tab, Modifier.padding(top = 8.dp)) {
+        TabRow(
+            tab, Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp).clip(RoundedCornerShape(50)),
+            containerColor = LocalHusunColors.current.card, contentColor = MaterialTheme.colorScheme.onSurface,
+            indicator = { pos -> androidx.compose.material3.TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = LocalHusunColors.current.gold, height = 3.dp) },
+            divider = {},
+        ) {
             Tab(tab == 0, { tab = 0 }, text = { Text("اليوم") })
             Tab(tab == 1, { tab = 1 }, text = { Text("أسبوعي") })
             Tab(tab == 2, { tab = 2 }, text = { Text("شهري") })
@@ -213,7 +221,7 @@ private fun WeeklyTable(
                         Text("أسبوع ${Dates.short(ws)} – ${Dates.short(ws.plusDays(6))}", fontWeight = FontWeight.Bold)
                         Text("الحفظ: " + if (newPages.isEmpty()) "—" else "ص ${ar(newPages.first())} إلى ص ${ar(newPages.last())} (${q.sura(q.surasOnPage(newPages.first()).first()).name})", fontSize = 14.sp)
                     }
-                    Text("${ar(newPages.size)} ص", color = hc.fortress[4], fontWeight = FontWeight.Bold)
+                    Text("${ar(newPages.size)} ص", color = hc.gold, fontWeight = FontWeight.Bold)
                 }
                 if (expanded == ws) {
                     VSpace(8.dp)
@@ -225,7 +233,12 @@ private fun WeeklyTable(
                     list.forEach { d ->
                         val near = d.task(TaskType.NEAR_REVIEW)
                         val far = d.task(TaskType.FAR_REVIEW)
-                        Row(Modifier.fillMaxWidth().clickable { onDay(d) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (d.date == LocalDate.now()) hc.todayTint else Color.Transparent)
+                                .clickable { onDay(d) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text("${Dates.dayName(d.date)}\n${Dates.short(d.date)}", Modifier.weight(1.3f), fontSize = 12.sp, textAlign = TextAlign.Center)
                             Text(pagesText(d.newUnits), Modifier.weight(1f), fontSize = 12.sp, textAlign = TextAlign.Center, color = hc.fortress[4])
                             Text(near?.let { r -> r.ranges.let { if (it.isEmpty()) "—" else "${ar(it.first().from)}–${ar(it.last().to)}" } } ?: "—", Modifier.weight(1f), fontSize = 12.sp, textAlign = TextAlign.Center, color = hc.fortress[3])
@@ -247,12 +260,12 @@ private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<D
     val last = days.lastOrNull()?.date?.let { YearMonth.from(it) } ?: YearMonth.now()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "السابق") }
+            IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "السابق") }
             Text(
                 month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag("ar")) + " " + ar(month.year),
                 Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
             )
-            IconButton(onClick = { if (month < last) month = month.plusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "التالي") }
+            IconButton(onClick = { if (month < last) month = month.plusMonths(1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "التالي") }
         }
         val order = (0..6).map { weekStart.plus(it.toLong()) }
         Row { order.forEach { Text(WEEKDAYS_AR[it]!!.take(3), Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 12.sp) } }
@@ -269,10 +282,11 @@ private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<D
                             val date = month.atDay(dayIdx)
                             val pd = byDate[date]
                             val hs = hist[date]
+                            val doneDay = hs != null && hs.committed && !date.isAfter(LocalDate.now())
                             val bg = when {
-                                hs != null && date < LocalDate.now() -> if (hs.committed) hc.done.copy(alpha = 0.25f) else hc.missed.copy(alpha = 0.18f)
-                                date == LocalDate.now() -> MaterialTheme.colorScheme.primaryContainer
-                                pd != null -> MaterialTheme.colorScheme.surface
+                                date == LocalDate.now() -> hc.todayTint
+                                hs != null && date < LocalDate.now() && !hs.committed -> hc.missed.copy(alpha = 0.10f)
+                                pd != null || hs != null -> hc.card
                                 else -> Color.Transparent
                             }
                             Column(
@@ -281,7 +295,11 @@ private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<D
                                 }.padding(2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Text(ar(dayIdx), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Box(
+                                    Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(if (doneDay) hc.gold else Color.Transparent),
+                                    contentAlignment = Alignment.Center,
+                                ) { Text(ar(dayIdx), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (doneDay) com.alhusun.khamsa.ui.HusunPalette.GreenDark else MaterialTheme.colorScheme.onSurface) }
                                 pd?.let {
                                     Text(pagesText(it.newUnits).removePrefix("ص "), fontSize = 11.sp, color = hc.fortress[4], textAlign = TextAlign.Center, maxLines = 2)
                                     if (it.task(TaskType.FAR_REVIEW) != null) Text("ب${ar(it.task(TaskType.FAR_REVIEW)!!.pageCount)}", fontSize = 10.sp, color = hc.fortress[2])
@@ -293,7 +311,7 @@ private fun MonthlyCalendar(days: List<PlanEngine.ProjectedDay>, history: List<D
             }
         }
         VSpace(8.dp)
-        Text("في كل خانة: صفحة الحفظ، و«ب» عدد صفحات مراجعة البعيد. الأخضر يوم مُنجز والأحمر يوم فائت. اضغط على اليوم أو يوم مضى لتسجيل إنجاز مهامه، وعلى يوم قادم لعرض خطته.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("في كل خانة: صفحة الحفظ، و«ب» عدد صفحات مراجعة البعيد. الدائرة الذهبية يوم مُنجز، والوردي يوم فائت، واليوم مميّز بلون كريمي ذهبي. اضغط على اليوم أو يوم مضى لتسجيل إنجاز مهامه، وعلى يوم قادم لعرض خطته.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -337,18 +355,16 @@ private fun DayProgressHeader(tasks: List<TaskEntity>, streak: Int) {
     SectionCard(accent = hc.gold) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("إنجاز اليوم: ${ar(done)} من ${ar(tasks.size)}", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            Text("🔥 ${ar(streak)} يومًا متتاليًا", color = hc.fortress[2])
+            Icon(Icons.Outlined.LocalFireDepartment, null, tint = hc.gold, modifier = Modifier.size(18.dp))
+            Text(" ${ar(streak)} يومًا متتاليًا", color = hc.textSecondary)
         }
-        androidx.compose.material3.LinearProgressIndicator(
-            progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = hc.done,
-        )
+        com.alhusun.khamsa.ui.GoldProgressBar(if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size, Modifier.padding(vertical = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (f in 1..5) {
                 val list = tasks.filter { TaskType.of(it.type).fortress == f }
                 if (list.isEmpty()) continue
                 val d = list.count { it.status == TaskStatus.DONE }
-                Pill("${ar(f)}: ${ar(d)}/${ar(list.size)}", if (d == list.size) hc.done else hc.fortress[f - 1])
+                Pill("${ar(f)}: ${ar(d)}/${ar(list.size)}", if (d == list.size) hc.done else hc.gold)
             }
         }
     }
@@ -358,7 +374,7 @@ private fun DayProgressHeader(tasks: List<TaskEntity>, streak: Int) {
 @Composable
 fun TaskChecklist(q: QuranData, tasks: List<TaskEntity>, p: com.alhusun.khamsa.data.ProfileEntity, onToggle: (TaskEntity) -> Unit) {
     val hc = LocalHusunColors.current
-    if (tasks.isEmpty()) { Text("لا مهام في هذا اليوم", color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    if (tasks.isEmpty()) { Text("لا مهام في هذا اليوم", color = hc.textSecondary); return }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("", Modifier.weight(0.5f))
         Text("المهمة", Modifier.weight(2f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -371,14 +387,14 @@ fun TaskChecklist(q: QuranData, tasks: List<TaskEntity>, p: com.alhusun.khamsa.d
         val active = t.status == TaskStatus.PENDING || done
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .background(if (done) hc.done.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent)
+                .background(if (done) hc.doneTint else androidx.compose.ui.graphics.Color.Transparent)
                 .clickable(enabled = active) { onToggle(t) }
                 .semantics(mergeDescendants = true) { contentDescription = (if (done) "تمّت: " else "لم تتم: ") + type.title }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.Checkbox(done, { onToggle(t) }, enabled = active, modifier = Modifier.weight(0.5f))
-            Text(type.title, Modifier.weight(2f), fontSize = 14.sp, color = hc.fortress[type.fortress - 1], fontWeight = FontWeight.Bold)
+            Box(Modifier.weight(0.5f), contentAlignment = Alignment.Center) { com.alhusun.khamsa.ui.CompletionCircle(done, null) }
+            Text(type.title, Modifier.weight(2f), fontSize = 14.sp, color = if (hc.dark) hc.goldLight else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             Text(
                 when (t.status) {
                     TaskStatus.ROLLED -> "نُقلت إلى يوم لاحق"

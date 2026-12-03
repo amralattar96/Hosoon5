@@ -30,7 +30,6 @@ import com.alhusun.khamsa.MainActivity
 import com.alhusun.khamsa.container
 import com.alhusun.khamsa.quran.ar
 import com.alhusun.khamsa.ui.HusunTheme
-import com.alhusun.khamsa.ui.IslamicPattern
 import kotlinx.coroutines.delay
 
 /** Shown instead of a blocked app during a focus session. */
@@ -47,19 +46,19 @@ class BlockActivity : ComponentActivity() {
             HusunTheme(prefs.theme) {
                 var left by remember { mutableLongStateOf(prefs.focusEndAt - System.currentTimeMillis()) }
                 LaunchedEffect(Unit) { while (left > 0) { delay(1000); left = prefs.focusEndAt - System.currentTimeMillis() } ; finish() }
-                Box(Modifier.fillMaxSize().background(Color(0xFF0E3B2E)), contentAlignment = Alignment.Center) {
-                    IslamicPattern(Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(com.alhusun.khamsa.ui.HusunPalette.GreenDark), contentAlignment = Alignment.Center) {
+                    com.alhusun.khamsa.ui.StarWatermark(Modifier.fillMaxSize())
                     Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("وضع التركيز مفعّل", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE8C872))
-                        Text("هذا التطبيق مقفل الآن حتى تنتهي جلسة الحفظ.\n«وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا»", color = Color.White, textAlign = TextAlign.Center)
+                        Text("وضع التركيز مفعّل", style = MaterialTheme.typography.headlineMedium, color = com.alhusun.khamsa.ui.HusunPalette.GoldLight)
+                        Text("هذا التطبيق مقفل الآن حتى تنتهي جلسة الحفظ.\n«وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا»", color = com.alhusun.khamsa.ui.HusunPalette.Cream, textAlign = TextAlign.Center)
                         val m = (left.coerceAtLeast(0) + 59_999) / 60_000
-                        Text("بقي ${ar(m)} دقيقة", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                        Text("بقي ${ar(m)} دقيقة", color = com.alhusun.khamsa.ui.HusunPalette.Cream, style = MaterialTheme.typography.titleLarge)
                         Button(onClick = {
                             startActivity(Intent(this@BlockActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)); finish()
                         }, Modifier.fillMaxWidth()) { Text("العودة إلى الحصون الخمسة") }
-                        OutlinedButton(onClick = { goHome() }, Modifier.fillMaxWidth()) { Text("الشاشة الرئيسية", color = Color.White) }
+                        OutlinedButton(onClick = { goHome() }, Modifier.fillMaxWidth()) { Text("الشاشة الرئيسية", color = com.alhusun.khamsa.ui.HusunPalette.Cream) }
                         Text("يمكن إنهاء الجلسة مبكرًا من داخل التطبيق فقط: المزيد ← وضع التركيز. الهاتف والرسائل والمنبّه والإعدادات تعمل دائمًا.",
-                            color = Color(0xFFCFE3DA), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                            color = com.alhusun.khamsa.ui.HusunPalette.Cream.copy(alpha = 0.85f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
