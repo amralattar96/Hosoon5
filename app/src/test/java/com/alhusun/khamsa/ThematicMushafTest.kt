@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alhusun.khamsa.quran.AyahKey
@@ -123,6 +124,22 @@ class ThematicMushafTest {
         // The M12 «نقطة البداية» screen opens on the page before the verse's page, with its preview.
         waitText("نقطة البداية")
         waitText(ar(299))
+    }
+
+    @Test fun dataSourcesCreditTheThemeDataset() {
+        waitText("اليوم ")
+        rule.onAllNodesWithText("المصحف").onFirst().performClick()
+        waitText("التفسير الموضوعي")
+        rule.onAllNodes(hasContentDescription("المصاحف والقرّاء")).onFirst().performClick()
+        waitText("المصاحف")
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst()
+            .performScrollToNode(hasText("مصادر البيانات"))
+        waitText("آيات مظللة حسب الموضوع مع مفتاح ألوان")
+        rule.onAllNodesWithText("مصادر البيانات").onFirst().performClick()
+        waitText("QSAC")
+        waitText("CC BY 4.0")
+        waitText(ar(app.container.themes.segmentCount) + " مقطعًا")
+        shot("46_data_sources")
     }
 
     @Test fun nightModeAndMediumTint() {

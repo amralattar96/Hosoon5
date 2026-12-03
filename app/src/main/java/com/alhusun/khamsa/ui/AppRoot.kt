@@ -259,6 +259,7 @@ private fun MainNav(openTask: MutableLongState, snackbar: SnackbarHostState) {
             composable("start_point?page={page}", arguments = listOf(navArgument("page") { type = NavType.IntType; defaultValue = 0 })) {
                 com.alhusun.khamsa.ui.screens.StartingPointScreen(nav, it.arguments?.getInt("page") ?: 0)
             }
+            composable("data_sources") { com.alhusun.khamsa.ui.screens.DataSourcesScreen(nav) }
             composable("portions") { com.alhusun.khamsa.ui.screens.PortionsScreen(nav) }
         }
     }

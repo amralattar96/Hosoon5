@@ -83,12 +83,12 @@ fun LibraryScreen(nav: NavHostController, initialTab: Int = 0) {
             Tab(tab == 0, { tab = 0 }, text = { Text("المصاحف") })
             Tab(tab == 1, { tab = 1 }, text = { Text("القرّاء") })
         }
-        if (tab == 0) EditionsList() else RecitersList(nav)
+        if (tab == 0) EditionsList(nav) else RecitersList(nav)
     }
 }
 
 @Composable
-private fun EditionsList() {
+private fun EditionsList(nav: NavHostController) {
     val c = LocalContainer.current
     val hc = LocalHusunColors.current
     c.prefs.changes.collectAsState().value
@@ -104,6 +104,7 @@ private fun EditionsList() {
                 }
                 e.subtitle?.let { Text(it, color = hc.textSecondary, style = MaterialTheme.typography.bodyMedium) }
                 e.details.forEach { Text("• $it", fontSize = 14.sp) }
+                if (e == com.alhusun.khamsa.quran.MushafEdition.THEMATIC) androidx.compose.material3.TextButton(onClick = { nav.navigate("data_sources") }) { Text("مصادر البيانات") }
                 if (e.id != current) OutlinedButton(onClick = {
                     // Switching between the two printed layouts moves 19 late page boundaries.
                     if ((e.id == 1) != (current == 1)) confirm = e else c.prefs.mushafEdition = e.id

@@ -25,12 +25,18 @@ example in the book (pages 5, 21, 27, 61, 62, 81 — see `PlanEngineTest`). Afte
 (15 juz), the book gives no further rule; the app keeps 40 pages/day of far review by rotating through all far
 pages.
 
-## Features (v1.2.0)
+## Features (v1.3.0)
 
 - Opens directly on today's plan (no intro); defaults: Madinah Mushaf, Sheikh Al-Minshawi
 - **تعديل الأوراد** (More): editable daily portion for each fortress; plan, timers and finish date follow
 - **الجدول**: interactive table — tick/untick tasks for today and earlier days; weekly/monthly/juz plans
-- **المصاحف والقرّاء** (Mushaf top bar): 4 editions (Madinah current & 1405H, colour tajweed, imla'i) and
+- **مصحف التفسير الموضوعي الملون**: Madinah pages with each thematic segment (836 segments, all 6236 verses,
+  `assets/quran/themes.json`, built from QSAC CC BY 4.0 by `tools/themes/`) tinted in one of 8 pastel colours
+  (adjacent segments never share one; contrast ≥ 4.5:1, night palette); legend «التفسير الموضوعي» (collapse
+  remembered per student, tap to highlight), verse sheet with «بداية الموضوع» / «موضوعات السورة» /
+  «ابدأ الحفظ من هنا», theme search in the top bar, settings «إظهار مفتاح الألوان» and «درجة التظليل»,
+  and a «مصادر البيانات» screen
+- **المصاحف والقرّاء** (Mushaf top bar): 5 editions (Madinah current & 1405H, colour tajweed, imla'i) and
   300+ reciters (everyayah.com per-ayah, mp3quran.net full surahs) with search, details, playback, downloads
 - **الاختبار العشوائي**: recite-and-check (on-device speech recognition when available), complete the
   verse, choose the next verse, hide-and-recall; weak pages added automatically; history per student
@@ -45,7 +51,7 @@ pages.
 - **Green & gold design**: green #0D4834, gold #C9A24A, cream #F9F8F3, a tint per fortress, a night mode;
   Cairo font (SIL Open Font License, `res/font/cairo_*.ttf`) for the interface, KFGQPC Hafs for the Quran text;
   rounded cards, capsule chips, a floating bottom bar with a raised «الجدول» tab
-- Database migrations v1→v5 keep all existing progress (tested on a real v1 database)
+- Database migrations v1→v6 keep all existing progress (tested on a real v1 database)
 
 ## Quran data
 
