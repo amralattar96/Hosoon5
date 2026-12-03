@@ -138,6 +138,8 @@ class ScreensTest {
         rule.onNode(androidx.compose.ui.test.hasTestTag("amount_near")).performTextReplacement("20")
         rule.onNode(androidx.compose.ui.test.hasTestTag("amount_new_pages")).performTextReplacement("1.5")
         rule.onNode(androidx.compose.ui.test.hasTestTag("amount_new_pages")).performTextReplacement("1")
+        // Fortress 2: the student types the number of weekly-prep pages.
+        rule.onNode(androidx.compose.ui.test.hasTestTag("amount_weekly_pages")).performScrollTo().performTextReplacement("10")
         rule.waitForIdle()
         shot("20b_portions_typed")
         rule.onAllNodesWithText("حفظ").onFirst().performClick()
@@ -152,6 +154,7 @@ class ScreensTest {
             org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle(); Thread.sleep(100)
         }
         val reading = todayReading()!!
+        org.junit.Assert.assertEquals(20, runBlocking { app.container.repo.activeProfile()!!.weeklyPrepHalves })
         org.junit.Assert.assertEquals(15, reading.minutes)
         org.junit.Assert.assertEquals(2, reading.extra2)
     }
@@ -162,7 +165,7 @@ class ScreensTest {
         waitText("التحديثات")
         org.junit.Assert.assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("تحديث جديد")).fetchSemanticsNodes().size)
         rule.onAllNodesWithText("التحديثات").onFirst().performScrollTo().performClick()
-        waitText("الإصدار ١.٢.٠")
+        waitText("الإصدار " + com.alhusun.khamsa.quran.ar(BuildConfig.VERSION_NAME))
         shot("21_updates")
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         waitText("الإعدادات")

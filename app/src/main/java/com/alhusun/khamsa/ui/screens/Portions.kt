@@ -34,6 +34,7 @@ import androidx.navigation.NavHostController
 import com.alhusun.khamsa.data.ProfileEntity
 import com.alhusun.khamsa.domain.FORTRESS_NAMES
 import com.alhusun.khamsa.domain.PlannedTask
+import com.alhusun.khamsa.domain.PlanEngine
 import com.alhusun.khamsa.quran.ar
 import com.alhusun.khamsa.share.Dates
 import com.alhusun.khamsa.ui.FortressBadge
@@ -50,6 +51,7 @@ import java.time.LocalDate
 fun ProfileEntity.withBookPortions() = copy(
     halfPagesPerDay = 2, readingHizbPerDay = 4, listeningHizbPerDay = 1, weeklyPrep = true,
     nightlyPrepMinutes = 15, nightlyListenTimes = 10, prePrepMinutes = 15, farPagesPerDay = 40, nearPages = 20, newMemoMinutes = 15,
+    weeklyPrepHalves = 0, weeklyPrepMinutes = 0, nightlyPrepHalves = 0, prePrepHalves = 0,
 )
 
 /**
@@ -81,13 +83,33 @@ fun PortionsScreen(nav: NavHostController) {
                 Amount("الاستماع المنهجي يوميًا", "listening", d.listeningHizbPerDay, 1..60, "حزب", book = 1, invalid, hint = ::juzText) { d = d.copy(listeningHizbPerDay = it) }
             }
             Fortress(2) {
+                // Page amounts: 0 means "follow the daily memorization amount" (the book), shown as that amount.
+                val h = d.halfPagesPerDay
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("التحضير الأسبوعي (صفحات الأسبوع القادم)", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    Text("التحضير الأسبوعي (صفحات الأسبوع القادم)", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Switch(d.weeklyPrep, { d = d.copy(weeklyPrep = it) })
                 }
-                Amount("التحضير الليلي: مدة التكرار قبل النوم", "nightly_minutes", d.nightlyPrepMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(nightlyPrepMinutes = it) }
-                Amount("التحضير الليلي: عدد مرات الاستماع", "nightly_times", d.nightlyListenTimes, 1..50, "مرة", book = 10, invalid) { d = d.copy(nightlyListenTimes = it) }
-                Amount("التحضير القبلي قبل الحفظ", "pre_prep", d.prePrepMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(prePrepMinutes = it) }
+                if (d.weeklyPrep) {
+                    val autoHalves = 7 * h
+                    val weeklyHalves = d.weeklyPrepHalves.takeIf { it > 0 } ?: autoHalves
+                    Amount("عدد الصفحات", "weekly_pages", weeklyHalves, 1..80, "صفحة", book = autoHalves, invalid, halves = true,
+                        hint = { "صفحات الأسبوع القادم التي تُقرأ مرة يوميًا" }, auto = "مقدار حفظ ٧ أيام") { d = d.copy(weeklyPrepHalves = if (it == autoHalves) 0 else it) }
+                    val autoMinutes = PlanEngine.weeklyPrepMinutes((weeklyHalves + 1) / 2)
+                    Amount("الوقت المحدد", "weekly_minutes", d.weeklyPrepMinutes.takeIf { it > 0 } ?: autoMinutes, 1..120, "دقيقة", book = autoMinutes, invalid, auto = "حسب عدد الصفحات") {
+                        d = d.copy(weeklyPrepMinutes = if (it == autoMinutes) 0 else it)
+                    }
+                }
+                SubTitle("التحضير الليلي (صفحة الغد قبل النوم)")
+                Amount("عدد الصفحات", "nightly_pages", d.nightlyPrepHalves.takeIf { it > 0 } ?: h, 1..40, "صفحة", book = h, invalid, halves = true, hint = { "تبدأ من صفحة الغد" }, auto = "مقدار حفظ يوم") {
+                    d = d.copy(nightlyPrepHalves = if (it == h) 0 else it)
+                }
+                Amount("الوقت المحدد", "nightly_minutes", d.nightlyPrepMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(nightlyPrepMinutes = it) }
+                Amount("عدد مرات الاستماع", "nightly_times", d.nightlyListenTimes, 1..50, "مرة", book = 10, invalid) { d = d.copy(nightlyListenTimes = it) }
+                SubTitle("التحضير القبلي (قبل الحفظ مباشرة)")
+                Amount("عدد الصفحات", "pre_pages", d.prePrepHalves.takeIf { it > 0 } ?: h, 1..40, "صفحة", book = h, invalid, halves = true, hint = { "تبدأ من صفحة اليوم" }, auto = "مقدار حفظ يوم") {
+                    d = d.copy(prePrepHalves = if (it == h) 0 else it)
+                }
+                Amount("الوقت المحدد", "pre_prep", d.prePrepMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(prePrepMinutes = it) }
             }
             Fortress(3) {
                 Amount("مراجعة البعيد: صفحات كل أنبوب (يوميًا)", "far", d.farPagesPerDay, 5..300, "صفحة", book = 40, invalid, step = 5,
@@ -133,6 +155,7 @@ private fun Fortress(n: Int, content: @Composable () -> Unit) {
     }
 }
 
+@Composable private fun SubTitle(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
 @Composable private fun Label(t: String) = Text(t, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
 @Composable private fun Hint(t: String, color: androidx.compose.ui.graphics.Color = LocalHusunColors.current.textSecondary) = Text(t, fontSize = 12.sp, color = color, modifier = Modifier.padding(top = 2.dp))
 
@@ -171,7 +194,7 @@ internal fun amountOf(text: String, range: IntRange, halves: Boolean): Int? {
 private fun Amount(
     label: String, key: String, value: Int, range: IntRange, unit: String, book: Int,
     invalid: MutableMap<String, Boolean>, step: Int = 1, halves: Boolean = false,
-    hint: ((Int) -> String)? = null, onValue: (Int) -> Unit,
+    hint: ((Int) -> String)? = null, auto: String? = null, onValue: (Int) -> Unit,
 ) {
     val hc = LocalHusunColors.current
     var text by remember(key) { mutableStateOf(formatAmount(value, halves)) }
@@ -203,7 +226,9 @@ private fun Amount(
     }
     if (error) Hint("اكتب رقمًا من ${formatAmount(range.first, halves)} إلى ${formatAmount(range.last, halves)}" + if (halves) " (صحيح أو بنصف)" else "", hc.missed)
     else {
-        val parts = listOfNotNull(hint?.invoke(typed!!), if (typed == book) "خطة الكتاب" else "الكتاب: ${formatAmount(book, halves)}")
+        val ref = if (auto == null) (if (typed == book) "خطة الكتاب" else "الكتاب: ${formatAmount(book, halves)}")
+            else (if (typed == book) "تلقائي: $auto" else "التلقائي: ${formatAmount(book, halves)}")
+        val parts = listOfNotNull(hint?.invoke(typed!!), ref)
         Hint(parts.joinToString(" • "))
     }
 }
