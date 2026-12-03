@@ -28,14 +28,14 @@ class ChangelogTest {
     }
 
     @Test fun githubReleasesMergeWithoutDuplicates() {
-        val json = """[{"tag_name":"v1.2.0","name":"x","body":"- إضافة\n- تحسين","published_at":"2027-01-05T10:00:00Z","draft":false},
+        val json = """[{"tag_name":"v8.2.0","name":"x","body":"- إضافة\n- تحسين","published_at":"2027-01-05T10:00:00Z","draft":false},
                        {"tag_name":"v1.1.0","body":"dup","published_at":"2026-12-01T10:00:00Z"},
                        {"tag_name":"v9.0.0","draft":true}]"""
         val online = Changelog.parseGitHub(json)
-        assertEquals(listOf("1.2.0", "1.1.0"), online.map { it.version })
+        assertEquals(listOf("8.2.0", "1.1.0"), online.map { it.version })
         assertEquals(listOf("إضافة", "تحسين"), online.first().changes)
         val merged = Changelog.merge(bundled, online)
-        assertEquals("1.2.0", merged.first().version)
+        assertEquals("8.2.0", merged.first().version)
         assertEquals(1, merged.count { it.version == "1.1.0" })
         assertEquals(ReleaseNote::class, merged.first()::class)
     }
