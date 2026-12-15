@@ -278,6 +278,7 @@ fun SettingsScreen(nav: NavHostController) {
                 Text("• تقسيم الصفحات والأسطر: مصحف المدينة ٦٠٤ صفحات × ١٥ سطرًا (بيانات Quran.com)، وبيانات السور من Tanzil.net.")
                 Text("• التلاوات: everyayah.com — الافتراضي الشيخ محمد صديق المنشاوي (مرتّل).")
                 Text("• عدد صفحات المصحف: ${ar(q.ayahs.last().page)}")
+                TextButton(onClick = { about = false; nav.navigate("data_sources") }) { Text("مصادر البيانات") }
                 VSpace(8.dp)
                 Text("الخصوصية", fontWeight = FontWeight.Bold)
                 Text("لا إعلانات ولا تتبّع ولا أدوات تحليل. كل التقدّم والتسجيلات على جهازك. لا يُرسل شيء إلا إذا أنشأت حسابًا على خادم مزامنة تختاره، وحينها تُرفع بيانات التقدّم فقط دون التسجيلات الصوتية.")

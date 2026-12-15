@@ -15,8 +15,8 @@ android {
         applicationId = "com.alhusun.khamsa"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.2.3"
+        versionCode = 8
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Optional: public GitHub releases shown in "التحديثات" in addition to the bundled changelog.
         buildConfigField("String", "RELEASES_URL", "\"https://api.github.com/repos/amralattar96/Hosoon5/releases\"")

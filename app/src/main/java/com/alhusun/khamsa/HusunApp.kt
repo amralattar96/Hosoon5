@@ -105,6 +105,17 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoSync", true)
         set(v) { sp.edit().putBoolean("autoSync", v).apply(); bump() }
     /** The home card «بدأت الحفظ قبل كده؟» was closed for this student. */
+    /** «مصحف التفسير الموضوعي الملون»: show the colour legend under the page (default on). */
+    var themeLegend: Boolean
+        get() = sp.getBoolean("themeLegend", true)
+        set(v) { sp.edit().putBoolean("themeLegend", v).apply(); bump() }
+    /** Tint intensity: false = «خفيف» (default), true = «متوسط». */
+    var themeTintMedium: Boolean
+        get() = sp.getBoolean("themeTintMedium", false)
+        set(v) { sp.edit().putBoolean("themeTintMedium", v).apply(); bump() }
+    /** Legend collapsed/expanded, remembered per student. */
+    fun themeLegendCollapsed(pid: Long) = sp.getBoolean("themeLegendCollapsed_$pid", false)
+    fun setThemeLegendCollapsed(pid: Long, v: Boolean) { sp.edit().putBoolean("themeLegendCollapsed_$pid", v).apply(); bump() }
     fun startPointCardDismissed(pid: Long) = sp.getBoolean("spCard_$pid", false)
     fun dismissStartPointCard(pid: Long) { sp.edit().putBoolean("spCard_$pid", true).apply(); bump() }
 }
@@ -141,6 +152,8 @@ class AppContainer(val context: Context) {
 
     /** Alternative texts for the text editions, loaded on first use. */
     val tajweedText by lazy { com.alhusun.khamsa.quran.EditionTexts.loadTajweed(context.assets.open("quran/tajweed.tsv")) }
+    /** Thematic segmentation of «مصحف التفسير الموضوعي الملون» (assets/quran/themes.json), loaded on first use. */
+    val themes by lazy { com.alhusun.khamsa.quran.ThemeData.load(context.assets.open("quran/themes.json")) }
     val imlaeiText by lazy { com.alhusun.khamsa.quran.EditionTexts.loadImlaei(context.assets.open("quran/imlaei.tsv")) }
 
     val repo: HusunRepository by lazy { HusunRepository(context, db, prefs) { quran() } }

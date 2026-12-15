@@ -7,7 +7,7 @@ import java.io.InputStream
  * Mushaf editions offered in "المصاحف". All use the Madinah Mushaf page numbering (604 pages), so the
  * memorization plan is the same whichever edition is read.
  */
-enum class MushafEdition(val id: Int, val title: String, val details: List<String>, val textOnly: Boolean) {
+enum class MushafEdition(val id: Int, val title: String, val details: List<String>, val textOnly: Boolean, val subtitle: String? = null) {
     MADINAH(2, "مصحف المدينة النبوية (الطبعة الحديثة)", listOf(
         "الرسم العثماني برواية حفص عن عاصم", "٦٠٤ صفحات × ١٥ سطرًا كما في طبعة مجمع الملك فهد",
         "خط «KFGQPC Uthmanic Hafs» من مجمع الملك فهد", "المصدر: بيانات Quran.com المفتوحة",
@@ -23,7 +23,13 @@ enum class MushafEdition(val id: Int, val title: String, val details: List<Strin
     IMLAEI(4, "المصحف بالرسم الإملائي", listOf(
         "الكتابة الإملائية الحديثة مع التشكيل — أسهل للمبتدئين والصغار",
         "ترقيم صفحات مصحف المدينة (٦٠٤ صفحات)", "المصدر: Quran.com",
-    ), textOnly = true);
+    ), textOnly = true),
+    THEMATIC(5, "مصحف التفسير الموضوعي الملون", listOf(
+        "الرسم العثماني برواية حفص بخط مجمع الملك فهد، وترقيم صفحات مصحف المدينة (٦٠٤ صفحات)",
+        "كل موضوع مظلل بلون هادئ، وتحت الصفحة مفتاح «التفسير الموضوعي» بعناوين المواضيع ونطاق آياتها",
+        "فهرس مواضيع كل سورة وبحث في المواضيع",
+        "التقسيم مبني على بيانات مفتوحة (QSAC، رخصة CC BY 4.0) — انظر «مصادر البيانات»",
+    ), textOnly = true, subtitle = "آيات مظللة حسب الموضوع مع مفتاح ألوان");
 
     companion object { fun of(id: Int) = entries.firstOrNull { it.id == id } ?: MADINAH }
 }
