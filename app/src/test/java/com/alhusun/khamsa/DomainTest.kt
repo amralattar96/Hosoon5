@@ -58,3 +58,22 @@ class DomainTest {
         assertTrue(Levels.points(100, 0, 5000, 50, 0) <= Levels.points(100, 0, 5000, 100, 0))
     }
 }
+
+/** Free amounts typed in «تعديل الأوراد». */
+class AmountInputTest {
+    @org.junit.Test fun parsesArabicAndLatinDigitsAndHalves() {
+        val f = { t: String, r: IntRange, h: Boolean -> com.alhusun.khamsa.ui.screens.amountOf(t, r, h) }
+        org.junit.Assert.assertEquals(25, f("٢٥", 1..100, false))
+        org.junit.Assert.assertEquals(25, f(" 25 ", 1..100, false))
+        org.junit.Assert.assertEquals(null, f("2.5", 1..100, false))
+        org.junit.Assert.assertEquals(null, f("500", 1..100, false))
+        org.junit.Assert.assertEquals(null, f("", 1..100, false))
+        org.junit.Assert.assertEquals(null, f("abc", 1..100, false))
+        org.junit.Assert.assertEquals(3, f("1.5", 1..40, true))
+        org.junit.Assert.assertEquals(3, f("١٫٥", 1..40, true))
+        org.junit.Assert.assertEquals(1, f("0,5", 1..40, true))
+        org.junit.Assert.assertEquals(null, f("1.25", 1..40, true))
+        org.junit.Assert.assertEquals("١٫٥", com.alhusun.khamsa.ui.screens.formatAmount(3, true))
+        org.junit.Assert.assertEquals("٢", com.alhusun.khamsa.ui.screens.formatAmount(4, true))
+    }
+}

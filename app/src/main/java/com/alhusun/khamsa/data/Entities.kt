@@ -59,6 +59,15 @@ data class ProfileEntity(
     // ---- v5: starting point ("نقطة البداية") ----
     /** Last Madinah-Mushaf page the student had memorized before the app (3..604); 0 = not set (plan starts at page 3). */
     @ColumnInfo(defaultValue = "0") val startingPoint: Int = 0,
+    // ---- v6: Fortress 2 amounts. In half pages; 0 = automatic (follows the memorization amount, as in the book). ----
+    /** Weekly preparation: half pages read ahead (0 = the next 7 days of memorization). */
+    @ColumnInfo(defaultValue = "0") val weeklyPrepHalves: Int = 0,
+    /** Weekly preparation minutes (0 = about 10 minutes per 7 pages). */
+    @ColumnInfo(defaultValue = "0") val weeklyPrepMinutes: Int = 0,
+    /** Nightly preparation: half pages from tomorrow's page (0 = tomorrow's portion). */
+    @ColumnInfo(defaultValue = "0") val nightlyPrepHalves: Int = 0,
+    /** Pre-memorization preparation: half pages from today's page (0 = today's portion). */
+    @ColumnInfo(defaultValue = "0") val prePrepHalves: Int = 0,
 )
 
 object Rating {

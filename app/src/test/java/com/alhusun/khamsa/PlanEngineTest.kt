@@ -262,4 +262,26 @@ class PlanEngineTest {
         // Fortress 5 pace 1.5 pages/day finishes sooner.
         assertEquals(402, PlanEngine.project(day1, newUserState(), cfg.copy(halfPagesPerDay = 3), juz, hizb).size)
     }
+
+    @Test fun fortressTwoAmountsAreEditable() {
+        // Default (book): weekly = next week's 7 pages, nightly = tomorrow's page, pre-prep = today's page.
+        val base = PlanEngine.planFor(day1, newUserState(), cfg, juz, hizb)
+        assertEquals(7, base.first { it.type == TaskType.WEEKLY_PREP }.pageCount)
+        assertEquals(10, base.first { it.type == TaskType.WEEKLY_PREP }.minutes)
+        assertEquals(listOf(4), base.first { it.type == TaskType.NIGHTLY_PREP }.units.map { it.page }.distinct())
+        assertEquals(listOf(3), base.first { it.type == TaskType.PRE_PREP }.units.map { it.page }.distinct())
+        // Typed amounts: weekly 10 pages in 25 minutes, nightly 2 pages, pre-prep 1.5 pages.
+        val c2 = cfg.copy(weeklyPrepHalves = 20, weeklyPrepMinutes = 25, nightlyPrepHalves = 4, prePrepHalves = 3)
+        val t = PlanEngine.planFor(day1, newUserState(), c2, juz, hizb)
+        val weekly = t.first { it.type == TaskType.WEEKLY_PREP }
+        assertEquals(10, weekly.pageCount)
+        assertEquals(25, weekly.minutes)
+        assertEquals(listOf(4, 5), t.first { it.type == TaskType.NIGHTLY_PREP }.units.map { it.page }.distinct())
+        assertEquals(listOf(3, 4), t.first { it.type == TaskType.PRE_PREP }.units.map { it.page }.distinct())
+        // Typed pages without typed minutes: minutes follow the pages.
+        assertEquals(PlanEngine.weeklyPrepMinutes(14), PlanEngine.planFor(day1, newUserState(), cfg.copy(weeklyPrepHalves = 28), juz, hizb)
+            .first { it.type == TaskType.WEEKLY_PREP }.minutes)
+        // New memorization itself is unchanged.
+        assertEquals(base.first { it.type == TaskType.NEW_MEMO }.units, t.first { it.type == TaskType.NEW_MEMO }.units)
+    }
 }

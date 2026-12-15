@@ -289,7 +289,7 @@ fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit, minusEnabled
 }
 
 @Composable
-private fun StepButton(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+fun StepButton(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     val hc = LocalHusunColors.current
     Box(
         Modifier.size(44.dp).clip(CircleShape).background(if (enabled) MaterialTheme.colorScheme.primary else hc.textSecondary.copy(alpha = 0.2f))

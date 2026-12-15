@@ -125,7 +125,7 @@ fun PlanScreen(nav: NavHostController) {
             else {
                 Text("الختم المتوقع بإذن الله", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${Dates.gregorian(finish)} — ${Dates.hijri(finish)}", style = MaterialTheme.typography.titleLarge, color = if (LocalHusunColors.current.dark) LocalHusunColors.current.goldLight else MaterialTheme.colorScheme.primary)
-                Text("بقي ${ar(proj.days.size)} يومًا من الحفظ بسرعة " + when (p.halfPagesPerDay) { 1 -> "نصف صفحة"; 4 -> "صفحتين"; else -> "صفحة" } + " يوميًا. يُعاد الحساب تلقائيًا عند تغيير السرعة أو فوات يوم.", fontSize = 13.sp)
+                Text("بقي ${ar(proj.days.size)} يومًا من الحفظ بسرعة " + (if (p.halfPagesPerDay == 1) "نصف صفحة" else "${formatAmount(p.halfPagesPerDay, halves = true)} صفحة") + " يوميًا. يُعاد الحساب تلقائيًا عند تغيير السرعة أو فوات يوم.", fontSize = 13.sp)
             }
         }
         TabRow(
