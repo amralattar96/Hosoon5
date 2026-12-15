@@ -68,6 +68,20 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "0") val nightlyPrepHalves: Int = 0,
     /** Pre-memorization preparation: half pages from today's page (0 = today's portion). */
     @ColumnInfo(defaultValue = "0") val prePrepHalves: Int = 0,
+    // ---- v7: per-wird starting point («نقطة بداية الورد» in «تعديل الأوراد»). All are offsets from the position
+    // derived from real progress, so 0 everywhere = unchanged behaviour and «استعادة الموضع الحالي» = back to 0. ----
+    /** Fortress 1 reading: hizbs added to [readingHizb] (which keeps counting completed reading). */
+    @ColumnInfo(defaultValue = "0") val readingShift: Int = 0,
+    /** Fortress 1 listening: hizbs added to [listeningHizb]. */
+    @ColumnInfo(defaultValue = "0") val listeningShift: Int = 0,
+    /** Fortress 2: pages the preparation is ahead (+) of or behind (−) the next memorization page. */
+    @ColumnInfo(defaultValue = "0") val prepOffset: Int = 0,
+    /** Fortress 3, tube phase: tubes added to each weekday's tube (today's tube = chosen one, the next days follow). */
+    @ColumnInfo(defaultValue = "0") val farTubeShift: Int = 0,
+    /** Fortress 3, rotation phase: far-pool positions added to [farCursor]. */
+    @ColumnInfo(defaultValue = "0") val farCursorShift: Int = 0,
+    /** Fortress 4: pages the near window is moved forward (+) or back (−) from the pages adjacent to the new page. */
+    @ColumnInfo(defaultValue = "0") val nearOffset: Int = 0,
 )
 
 object Rating {

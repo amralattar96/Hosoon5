@@ -158,10 +158,12 @@ class HusunRepository(
             reviewOrder = order,
             remaining = PlanEngine.memorizationSequence(p.startPage, memorized),
             firstHalfDone = p.firstHalfDone,
-            readingHizb = p.readingHizb,
-            listeningHizb = p.listeningHizb,
+            // Per-wird starting points are offsets on top of the progress-derived positions.
+            readingHizb = shiftHizb(p.readingHizb, p.readingShift),
+            listeningHizb = shiftHizb(p.listeningHizb, p.listeningShift),
             weakPages = pages.filter { it.rating == Rating.WEAK }.map { it.page },
-            farCursor = p.farCursor,
+            farCursor = p.farCursor + p.farCursorShift,
+            prepOffset = p.prepOffset, farTubeShift = p.farTubeShift, nearOffset = p.nearOffset,
         )
     }
 
@@ -244,10 +246,11 @@ class HusunRepository(
         db.tasks().update(t.copy(status = TaskStatus.DONE, completedAt = System.currentTimeMillis()))
         when (TaskType.of(t.type)) {
             TaskType.NEW_MEMO -> applyNewMemo(p, t, rating)
-            TaskType.READING -> db.profiles().update(p.copy(readingHizb = ((t.extra - 1 + maxOf(1, t.extra2)) % 60) + 1))
-            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = ((t.extra - 1 + maxOf(1, t.extra2)) % 60) + 1))
+            // Progress counters exclude the per-wird shift, so a later shift change never rewrites completed work.
+            TaskType.READING -> db.profiles().update(p.copy(readingHizb = shiftHizb(t.extra, maxOf(1, t.extra2) - p.readingShift)))
+            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = shiftHizb(t.extra, maxOf(1, t.extra2) - p.listeningShift)))
             TaskType.FAR_REVIEW -> if (t.extra == PlanEngine.ROTATION) {
-                val s = memoState(p)
+                val s = memoState(p).copy(farCursor = p.farCursor)
                 db.profiles().update(p.copy(farCursor = PlanEngine.advanceFarCursor(s, config(p)).farCursor))
             }
             TaskType.WEAK_REVIEW -> PageRange.decodeAll(t.ranges).pages().forEach { resolveWeakInternal(p.id, it, mastered = false) }
@@ -288,8 +291,8 @@ class HusunRepository(
                 val first = units.firstOrNull()
                 db.profiles().update(p.copy(firstHalfDone = first?.half == 2))
             }
-            TaskType.READING -> db.profiles().update(p.copy(readingHizb = t.extra))
-            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = t.extra))
+            TaskType.READING -> db.profiles().update(p.copy(readingHizb = shiftHizb(t.extra, -p.readingShift)))
+            TaskType.LISTENING -> db.profiles().update(p.copy(listeningHizb = shiftHizb(t.extra, -p.listeningShift)))
             else -> {}
         }
         db.tasks().update(t.copy(status = TaskStatus.PENDING, completedAt = 0))
@@ -418,7 +421,11 @@ class HusunRepository(
      * Streaks, task history, tests and reviews are never deleted. Completed-juz badges are awarded once,
      * silently (the caller shows a single message). The change is written to the activity log.
      */
-    suspend fun setStartingPoint(pid: Long, page: Int): StartPointResult {
+    /**
+     * [resetOverrides]: also return every wird to the position derived from progress (the student is asked when
+     * per-wird starting points were edited, see [hasWirdOverrides]); false keeps them.
+     */
+    suspend fun setStartingPoint(pid: Long, page: Int, resetOverrides: Boolean = false): StartPointResult {
         require(page in FIRST_PAGE..QuranData.PAGES)
         val q = quran()
         val unmarked: Int
@@ -428,7 +435,7 @@ class HusunRepository(
             db.withTransactionCompat {
                 removed.forEach { db.memorized().deletePage(pid, it.page) }
                 db.memorized().upsertAll(keep)
-                db.profiles().update(startPointDraft(p, page))
+                db.profiles().update(startPointDraft(p, page).let { if (resetOverrides) it.withoutWirdOverrides() else it })
             }
             unmarked = removed.count { it.source != Source.BASE }
             val last = q.pageAyahs(page).last()
@@ -665,4 +672,198 @@ class HusunRepository(
         date.with(TemporalAdjusters.previousOrSame(DayOfWeek.of(p.firstTubeDay)))
 
     suspend fun pageCountOf(ranges: String) = PageRange.decodeAll(ranges).pageCount()
+
+    // ---------------------------------------------------------------- per-wird starting points («نقطة بداية الورد»)
+
+    /** Where each wird starts today. [page] is null when the wird has nothing to start from (e.g. no far pages yet). */
+    data class WirdPosition(val wird: Wird, val page: Int?, val hizb: Int = 0, val tube: Int = -1, val overridden: Boolean = false)
+
+    /** What the pickers need: plan order, far pool and the memorization front. */
+    data class WirdContext(
+        val positions: Map<Wird, WirdPosition>, val sequence: List<Int>, val memorizedCount: Int,
+        val farPool: List<Int>, val rotation: Boolean, val tubeSize: Int, val nearSize: Int,
+    )
+
+    /** A proposed change: [error] blocks it; [warning] needs an explicit confirmation. Nothing is saved. */
+    data class WirdChange(
+        val wird: Wird, val from: WirdPosition, val to: WirdPosition, val draft: ProfileEntity,
+        val effect: String, val warning: String? = null, val error: String? = null,
+    )
+
+    fun hasWirdOverrides(p: ProfileEntity) = p != p.withoutWirdOverrides()
+
+    suspend fun wirdContext(pid: Long): WirdContext {
+        val p = db.profiles().get(pid)!!
+        return wirdContext(p, memoState(p))
+    }
+
+    private suspend fun wirdContext(p: ProfileEntity, st: MemoState): WirdContext {
+        val q = quran()
+        val cfg = config(p)
+        val pool = PlanEngine.farPool(st, cfg)
+        val rotation = PlanEngine.tubeCount(pool, cfg) > cfg.tubesPerWeek
+        val seq = PlanEngine.planSequence(st)
+        val far = when {
+            pool.isEmpty() -> WirdPosition(Wird.FAR, null, overridden = p.farTubeShift != 0 || p.farCursorShift != 0)
+            rotation -> WirdPosition(Wird.FAR, pool[Math.floorMod(st.farCursor, pool.size)], overridden = p.farCursorShift != 0 || p.farTubeShift != 0)
+            else -> {
+                val t = PlanEngine.tubeIndexOn(today(), st, cfg)
+                WirdPosition(Wird.FAR, PlanEngine.tube(pool, t, cfg).firstOrNull(), tube = t, overridden = p.farTubeShift != 0 || p.farCursorShift != 0)
+            }
+        }
+        val prepPage = if (st.finished) null else PlanEngine.prepState(st).remaining.firstOrNull()
+        return WirdContext(
+            positions = mapOf(
+                Wird.READING to WirdPosition(Wird.READING, q.hizbPages(st.readingHizb).first, st.readingHizb, overridden = p.readingShift != 0),
+                Wird.LISTENING to WirdPosition(Wird.LISTENING, q.hizbPages(st.listeningHizb).first, st.listeningHizb, overridden = p.listeningShift != 0),
+                Wird.PREP to WirdPosition(Wird.PREP, prepPage, overridden = p.prepOffset != 0),
+                Wird.FAR to far,
+                Wird.NEAR to WirdPosition(Wird.NEAR, PlanEngine.nearPages(st, cfg).firstOrNull(), overridden = p.nearOffset != 0),
+                Wird.NEW_MEMO to WirdPosition(Wird.NEW_MEMO, st.remaining.firstOrNull()),
+            ),
+            sequence = seq, memorizedCount = st.reviewOrder.size, farPool = pool, rotation = rotation,
+            tubeSize = cfg.tubeSize, nearSize = cfg.nearSize,
+        )
+    }
+
+    /**
+     * Previews starting [wird] at [page] (reading/listening: at [hizb], 1..60). Pages must be 1..604. Far review must
+     * start inside the far pages; near review beyond the memorization front is allowed after a warning.
+     * New memorization goes through the global starting point ([setStartingPoint]).
+     */
+    suspend fun previewWirdStart(pid: Long, wird: Wird, page: Int = 0, hizb: Int = 0): WirdChange {
+        val q = quran()
+        val p = db.profiles().get(pid)!!
+        val st = memoState(p)
+        val ctx = wirdContext(p, st)
+        val from = ctx.positions.getValue(wird)
+        fun err(m: String) = WirdChange(wird, from, from, p, effect = "", error = m)
+        suspend fun at(draft: ProfileEntity, effect: String, warning: String? = null): WirdChange {
+            val to = wirdContext(draft, memoState(draft)).positions.getValue(wird)
+            return WirdChange(wird, from, to, draft, effect, warning)
+        }
+        when (wird) {
+            Wird.READING, Wird.LISTENING -> {
+                if (hizb !in 1..60) return err("اختر حزبًا من ١ إلى ٦٠ (الأجزاء من ١ إلى ٣٠)")
+                val name = if (wird == Wird.READING) "القراءة المستمرة" else "الاستماع"
+                val effect = "يبدأ ورد $name من ${hizbLabel(q, hizb)} ويكمل بعده يومًا بيوم بالمقدار المحدد، ثم يعود من أول المصحف بعد الختم."
+                return if (wird == Wird.READING) at(p.copy(readingShift = Math.floorMod(hizb - p.readingHizb, 60)), effect)
+                else at(p.copy(listeningShift = Math.floorMod(hizb - p.listeningHizb, 60)), effect)
+            }
+            Wird.NEW_MEMO -> return err("الحفظ الجديد يُضبط من «نقطة البداية»")
+            else -> {}
+        }
+        if (page !in 1..QuranData.PAGES) return err("رقم الصفحة يجب أن يكون من ١ إلى ${com.alhusun.khamsa.quran.ar(QuranData.PAGES)}")
+        val idx = ctx.sequence.indexOf(page)
+        val front = ctx.memorizedCount
+        return when (wird) {
+            Wird.PREP -> {
+                if (st.finished) return err("أتممت الحفظ؛ لا تحضير")
+                if (idx < 0) return err("صفحة ${com.alhusun.khamsa.quran.ar(page)} من المحفوظ أصلًا (الفاتحة وأول البقرة)؛ اختر صفحة أخرى")
+                val o = idx - front
+                at(p.copy(prepOffset = o), "يُحسب التحضير الأسبوعي والليلي والقبلي من صفحة ${com.alhusun.khamsa.quran.ar(page)}" +
+                    when { o > 0 -> "، متقدّمًا ${com.alhusun.khamsa.quran.ar(o)} صفحة على الحفظ"; o < 0 -> "، متأخرًا ${com.alhusun.khamsa.quran.ar(-o)} صفحة عن الحفظ"; else -> " مع الحفظ" } +
+                    "، ويبقى هذا الفرق ثابتًا مع تقدّم الحفظ.")
+            }
+            Wird.NEAR -> {
+                if (front == 0) return err("لا توجد صفحات محفوظة بعد لمراجعة القريب")
+                if (idx < 0) return err("صفحة ${com.alhusun.khamsa.quran.ar(page)} ليست ضمن خطة المراجعة؛ اختر صفحة أخرى")
+                val o = idx - PlanEngine.nearStartIndex(st.copy(nearOffset = 0), config(p), 0)
+                val len = minOf(config(p).nearSize, front)
+                val beyond = idx + len > front
+                at(p.copy(nearOffset = o), "تبدأ نافذة مراجعة القريب (${com.alhusun.khamsa.quran.ar(len)} صفحة) من صفحة ${com.alhusun.khamsa.quran.ar(page)}، وتتحرّك مع الحفظ الجديد.",
+                    warning = if (beyond) "تنبيه: هذه النافذة تتجاوز آخر صفحة حفظتها، فستراجع صفحات لم تحفظها بعد في الخطة." else null)
+            }
+            Wird.FAR -> {
+                val pool = ctx.farPool
+                if (pool.isEmpty()) return err("لا توجد صفحات في مراجعة البعيد بعد؛ تبدأ بعد أن يتجاوز المحفوظ صفحات القريب")
+                val pi = pool.indexOf(page)
+                if (pi < 0) return err(
+                    if (idx >= front || idx < 0) "صفحة ${com.alhusun.khamsa.quran.ar(page)} بعد آخر صفحة حفظتها؛ مراجعة البعيد تكون في المحفوظ فقط"
+                    else "صفحة ${com.alhusun.khamsa.quran.ar(page)} في مراجعة القريب الآن، وليست من صفحات البعيد"
+                )
+                if (ctx.rotation) at(p.copy(farCursorShift = pi - p.farCursor), "تبدأ مراجعة البعيد من صفحة ${com.alhusun.khamsa.quran.ar(page)} وتكمل بعدها ${com.alhusun.khamsa.quran.ar(config(p).tubeSize)} صفحة كل يوم.")
+                else {
+                    val t = pi / config(p).tubeSize
+                    val day = Math.floorMod(today().dayOfWeek.value - p.firstTubeDay, 7)
+                    val tube = PlanEngine.tube(pool, t, config(p))
+                    at(p.copy(farTubeShift = Math.floorMod(t - day, 7)),
+                        "يُراجَع اليوم الأنبوب ${com.alhusun.khamsa.quran.ar(t + 1)} (صفحات ${com.alhusun.khamsa.quran.ar(tube.first())}–${com.alhusun.khamsa.quran.ar(tube.last())}) الذي فيه صفحة ${com.alhusun.khamsa.quran.ar(page)}، ثم تتوالى الأنابيب بالترتيب في الأيام التالية.")
+                }
+            }
+            else -> err("")
+        }
+    }
+
+    /**
+     * Saves a previewed change. Only the wird's offset changes: history, streaks, badges, weak pages, recordings
+     * and statistics are untouched. Today's pending task follows at once; a completed one stays and the change
+     * applies from tomorrow. Returns false (nothing saved) for a blocked change or an unconfirmed warning.
+     */
+    suspend fun applyWirdStart(change: WirdChange, confirmedWarning: Boolean = false): Boolean {
+        if (change.error != null || (change.warning != null && !confirmedWarning)) return false
+        val pid = change.draft.id
+        planMutex.withLock {
+            val p = db.profiles().get(pid) ?: return false
+            val d = change.draft
+            db.profiles().update(p.copy(
+                readingShift = d.readingShift, listeningShift = d.listeningShift, prepOffset = d.prepOffset,
+                farTubeShift = d.farTubeShift, farCursorShift = d.farCursorShift, nearOffset = d.nearOffset,
+            ))
+            db.activityLog().insert(ActivityLogEntity(
+                profileId = pid, time = System.currentTimeMillis(), kind = "wird_start",
+                message = "نقطة بداية ${change.wird.title}: ${wirdLabel(change.from)} ← ${wirdLabel(change.to)}",
+            ))
+        }
+        // Today (pending tasks only) and any upcoming day already generated follow the new position.
+        for (d in 0L..7L) regenerateDay(pid, today().plusDays(d))
+        return true
+    }
+
+    /** «استعادة الموضع الحالي»: the wird goes back to the position derived from the student's real progress. */
+    suspend fun restoreWird(pid: Long, wird: Wird): WirdChange {
+        val p = db.profiles().get(pid)!!
+        val from = wirdContext(p, memoState(p)).positions.getValue(wird)
+        val draft = when (wird) {
+            Wird.READING -> p.copy(readingShift = 0)
+            Wird.LISTENING -> p.copy(listeningShift = 0)
+            Wird.PREP -> p.copy(prepOffset = 0)
+            Wird.FAR -> p.copy(farTubeShift = 0, farCursorShift = 0)
+            Wird.NEAR -> p.copy(nearOffset = 0)
+            Wird.NEW_MEMO -> p
+        }
+        val to = wirdContext(draft, memoState(draft)).positions.getValue(wird)
+        return WirdChange(wird, from, to, draft, "يعود ورد ${wird.title} إلى موضعه المحسوب من تقدّمك الفعلي.")
+    }
+
+    /** «الجزء ٧ – صفحة ١٢١ – سورة المائدة» */
+    suspend fun wirdLabel(pos: WirdPosition): String {
+        val q = quran()
+        val page = pos.page ?: return when (pos.wird) {
+            Wird.FAR -> "لا مراجعة بعيد بعد"
+            Wird.NEW_MEMO, Wird.PREP -> "أتممت الحفظ"
+            else -> "—"
+        }
+        val sura = q.sura(q.pageAyahs(page).first().sura).name
+        val head = if (pos.wird == Wird.FAR && pos.tube >= 0) "الأنبوب ${com.alhusun.khamsa.quran.ar(pos.tube + 1)} – " else ""
+        return head + "الجزء ${com.alhusun.khamsa.quran.ar(q.juzOfPage(page))} – صفحة ${com.alhusun.khamsa.quran.ar(page)} – سورة $sura"
+    }
+
+    private fun hizbLabel(q: QuranData, hizb: Int): String {
+        val juz = (hizb + 1) / 2
+        return "الجزء ${com.alhusun.khamsa.quran.ar(juz)}" + (if (hizb % 2 == 0) " (الحزب الثاني منه)" else "") +
+            " — صفحة ${com.alhusun.khamsa.quran.ar(q.hizbPages(hizb).first)}"
+    }
 }
+
+/** The wirds whose starting point can be edited in «تعديل الأوراد». */
+enum class Wird(val title: String) {
+    READING("القراءة المستمرة"), LISTENING("الاستماع"), PREP("التحضير"),
+    FAR("مراجعة البعيد"), NEAR("مراجعة القريب"), NEW_MEMO("الحفظ الجديد"),
+}
+
+fun ProfileEntity.withoutWirdOverrides() =
+    copy(readingShift = 0, listeningShift = 0, prepOffset = 0, farTubeShift = 0, farCursorShift = 0, nearOffset = 0)
+
+/** Hizb [h] moved by [by] hizbs, wrapping within 1..60. */
+fun shiftHizb(h: Int, by: Int) = Math.floorMod(h - 1 + by, 60) + 1

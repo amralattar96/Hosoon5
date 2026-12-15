@@ -126,6 +126,10 @@ data class MemoState(
     val weakPages: List<Int> = emptyList(),
     /** Position in the far pool where the next rotation review starts (rotation phase only). */
     val farCursor: Int = 0,
+    /** Per-wird starting points (see ProfileEntity v7): preparation ahead/behind in pages, far tube shift, near window shift. */
+    val prepOffset: Int = 0,
+    val farTubeShift: Int = 0,
+    val nearOffset: Int = 0,
 ) {
     val finished: Boolean get() = remaining.isEmpty()
 }
@@ -160,8 +164,37 @@ object PlanEngine {
     /** Pages (whole) touched by a list of units, in order. */
     fun unitPages(units: List<MemoUnit>) = units.map { it.page }.distinct()
 
-    fun nearPages(state: MemoState, cfg: PlanConfig): List<Int> =
-        state.reviewOrder.takeLast(cfg.nearSize)
+    /** Every page in plan order: the review order (memorized), then the pages still to memorize. */
+    fun planSequence(state: MemoState): List<Int> = state.reviewOrder + state.remaining
+
+    /**
+     * Near review: the (up to) [PlanConfig.nearSize] pages ending right before the memorization front, moved by
+     * [MemoState.nearOffset] pages along the plan order (forward = into pages not memorized yet; back = older pages).
+     */
+    fun nearPages(state: MemoState, cfg: PlanConfig): List<Int> {
+        if (state.nearOffset == 0) return state.reviewOrder.takeLast(cfg.nearSize)
+        val seq = planSequence(state)
+        val len = minOf(cfg.nearSize, state.reviewOrder.size)
+        val start = nearStartIndex(state, cfg).coerceAtMost(maxOf(0, seq.size - len))
+        return seq.subList(start, minOf(seq.size, start + len))
+    }
+
+    /** Index in [planSequence] of the near window's first page for offset [nearOffset]. */
+    fun nearStartIndex(state: MemoState, cfg: PlanConfig, nearOffset: Int = state.nearOffset): Int =
+        maxOf(0, maxOf(0, state.reviewOrder.size - cfg.nearSize) + nearOffset)
+
+    /** The state the preparation is computed from: the memorization front moved by [MemoState.prepOffset] pages. */
+    fun prepState(state: MemoState): MemoState {
+        val o = state.prepOffset
+        if (o == 0) return state
+        val seq = planSequence(state)
+        val front = (state.reviewOrder.size + o).coerceIn(0, seq.size)
+        return state.copy(remaining = seq.subList(front, seq.size), firstHalfDone = false)
+    }
+
+    /** Tube reviewed on [date] in the tube phase (shifted by [MemoState.farTubeShift]). */
+    fun tubeIndexOn(date: LocalDate, state: MemoState, cfg: PlanConfig): Int =
+        Math.floorMod(Math.floorMod(date.dayOfWeek.value - cfg.firstTubeDay.value, 7) + state.farTubeShift, 7)
 
     /** All pages that are beyond the near window, oldest first. */
     fun farPool(state: MemoState, cfg: PlanConfig): List<Int> =
@@ -190,10 +223,10 @@ object PlanEngine {
         if (pool.isEmpty()) return null
         val n = tubeCount(pool, cfg)
         if (n <= cfg.tubesPerWeek) {
-            val dayIndex = Math.floorMod(date.dayOfWeek.value - cfg.firstTubeDay.value, 7)
-            if (dayIndex >= n) return null
-            if (dayIndex == 0 && pool.size < cfg.firstTubeThreshold) return null
-            return dayIndex to tube(pool, dayIndex, cfg)
+            val t = tubeIndexOn(date, state, cfg)
+            if (t >= n) return null
+            if (t == 0 && pool.size < cfg.firstTubeThreshold) return null
+            return t to tube(pool, t, cfg)
         }
         val start = Math.floorMod(state.farCursor, pool.size)
         val pages = (0 until cfg.tubeSize).map { pool[(start + it) % pool.size] }
@@ -244,17 +277,18 @@ object PlanEngine {
             // Fortress 2: preparation.
             val dayIndex = Math.floorMod(date.dayOfWeek.value - cfg.firstTubeDay.value, 7)
             val daysLeftThisWeek = 7 - dayIndex
-            val nextWeek = unitPages(nextUnits(state, daysLeftThisWeek * h, cfg.weeklyPrepHalves.takeIf { it > 0 } ?: (7 * h)))
+            val prep = prepState(state)
+            val nextWeek = unitPages(nextUnits(prep, daysLeftThisWeek * h, cfg.weeklyPrepHalves.takeIf { it > 0 } ?: (7 * h)))
             if (cfg.weeklyPrep && nextWeek.isNotEmpty()) {
                 tasks += PlannedTask(TaskType.WEEKLY_PREP, ranges = PageRange.compress(nextWeek),
                     minutes = cfg.weeklyPrepMinutes.takeIf { it > 0 } ?: weeklyPrepMinutes(nextWeek.size))
             }
-            val tomorrow = nextUnits(state, h, cfg.nightlyPrepHalves.takeIf { it > 0 } ?: h)
+            val tomorrow = nextUnits(prep, h, cfg.nightlyPrepHalves.takeIf { it > 0 } ?: h)
             if (tomorrow.isNotEmpty()) {
                 tasks += PlannedTask(TaskType.NIGHTLY_PREP, ranges = PageRange.compress(unitPages(tomorrow)), units = tomorrow, minutes = cfg.nightlyPrepMinutes)
             }
-            val today = nextUnits(state, 0, cfg.prePrepHalves.takeIf { it > 0 } ?: h)
-            tasks += PlannedTask(TaskType.PRE_PREP, ranges = PageRange.compress(unitPages(today)), units = today, minutes = cfg.prePrepMinutes)
+            val today = nextUnits(prep, 0, cfg.prePrepHalves.takeIf { it > 0 } ?: h)
+            if (today.isNotEmpty()) tasks += PlannedTask(TaskType.PRE_PREP, ranges = PageRange.compress(unitPages(today)), units = today, minutes = cfg.prePrepMinutes)
         }
 
         // Fortress 3: far review (tubes).
