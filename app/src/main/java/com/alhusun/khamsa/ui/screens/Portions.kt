@@ -46,12 +46,21 @@ import com.alhusun.khamsa.ui.SectionCard
 import com.alhusun.khamsa.ui.VSpace
 import com.alhusun.khamsa.ui.rememberLaunch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** Book defaults for every portion. */
 fun ProfileEntity.withBookPortions() = copy(
     halfPagesPerDay = 2, readingHizbPerDay = 4, listeningHizbPerDay = 1, weeklyPrep = true,
     nightlyPrepMinutes = 15, nightlyListenTimes = 10, prePrepMinutes = 15, farPagesPerDay = 40, nearPages = 20, newMemoMinutes = 15,
     weeklyPrepHalves = 0, weeklyPrepMinutes = 0, nightlyPrepHalves = 0, prePrepHalves = 0,
+)
+
+/** [this] with the daily amounts of [d] («تعديل الأوراد»); every other field (progress, starting points) is kept. */
+fun ProfileEntity.withPortionsOf(d: ProfileEntity) = copy(
+    halfPagesPerDay = d.halfPagesPerDay, readingHizbPerDay = d.readingHizbPerDay, listeningHizbPerDay = d.listeningHizbPerDay,
+    weeklyPrep = d.weeklyPrep, nightlyPrepMinutes = d.nightlyPrepMinutes, nightlyListenTimes = d.nightlyListenTimes,
+    prePrepMinutes = d.prePrepMinutes, farPagesPerDay = d.farPagesPerDay, nearPages = d.nearPages, newMemoMinutes = d.newMemoMinutes,
+    weeklyPrepHalves = d.weeklyPrepHalves, weeklyPrepMinutes = d.weeklyPrepMinutes, nightlyPrepHalves = d.nightlyPrepHalves, prePrepHalves = d.prePrepHalves,
 )
 
 /**
@@ -70,6 +79,11 @@ fun PortionsScreen(nav: NavHostController) {
     // Fields whose typed text is not a valid amount; saving waits until they are corrected.
     val invalid = remember { mutableStateMapOf<String, Boolean>() }
     val hasInvalid = invalid.values.any { it }
+    // «نقطة البداية» of each wird: saved at once (after confirmation), independently of the amounts below.
+    val ws = remember(p.id) { WirdStartState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun restore(w: com.alhusun.khamsa.data.Wird) { scope.launch { ws.pending = c.repo.restoreWird(p.id, w) } }
+    @Composable fun Start(w: com.alhusun.khamsa.data.Wird) = WirdStartRow(w, ws, onRestore = { restore(w) })
 
     Column(Modifier.fillMaxSize()) {
         HusunTopBar("تعديل الأوراد", onBack = { nav.popBackStack() })
@@ -80,7 +94,9 @@ fun PortionsScreen(nav: NavHostController) {
             Fortress(1) {
                 Amount("القراءة المستمرة يوميًا (حدرًا)", "reading", d.readingHizbPerDay, 1..60, "حزب", book = 4, invalid,
                     hint = { v -> juzText(v) + " — " + if (v >= 60) "ختمة كل يوم" else "ختمة كل ${ar((60 + v - 1) / v)} يومًا" }) { d = d.copy(readingHizbPerDay = it) }
+                Start(com.alhusun.khamsa.data.Wird.READING)
                 Amount("الاستماع المنهجي يوميًا", "listening", d.listeningHizbPerDay, 1..60, "حزب", book = 1, invalid, hint = ::juzText) { d = d.copy(listeningHizbPerDay = it) }
+                Start(com.alhusun.khamsa.data.Wird.LISTENING)
             }
             Fortress(2) {
                 // Page amounts: 0 means "follow the daily memorization amount" (the book), shown as that amount.
@@ -110,18 +126,26 @@ fun PortionsScreen(nav: NavHostController) {
                     d = d.copy(prePrepHalves = if (it == h) 0 else it)
                 }
                 Amount("الوقت المحدد", "pre_prep", d.prePrepMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(prePrepMinutes = it) }
+                Start(com.alhusun.khamsa.data.Wird.PREP)
             }
             Fortress(3) {
                 Amount("مراجعة البعيد: صفحات كل أنبوب (يوميًا)", "far", d.farPagesPerDay, 5..300, "صفحة", book = 40, invalid, step = 5,
                     hint = { v -> "نحو ${ar((v + 10) / 20)} جزء — قرابة ${ar(v)} دقيقة" }) { d = d.copy(farPagesPerDay = it) }
+                Start(com.alhusun.khamsa.data.Wird.FAR)
             }
             Fortress(4) {
                 Amount("مراجعة القريب: الصفحات الملاصقة لصفحة الحفظ", "near", d.nearPages, 1..100, "صفحة", book = 20, invalid) { d = d.copy(nearPages = it) }
+                Start(com.alhusun.khamsa.data.Wird.NEAR)
             }
             Fortress(5) {
                 Amount("مقدار الحفظ اليومي", "new_pages", d.halfPagesPerDay, 1..40, "صفحة", book = 2, invalid, halves = true,
                     hint = { v -> "يمكن كتابة أنصاف الصفحات، مثل ١٫٥" + if (v > 4) " — مقدار كبير، تأكّد أنه يناسب طاقتك" else "" }) { d = d.copy(halfPagesPerDay = it) }
                 Amount("وقت حفظ الصفحة", "new_minutes", d.newMemoMinutes, 1..120, "دقيقة", book = 15, invalid) { d = d.copy(newMemoMinutes = it) }
+                // The next page to memorize is the global «نقطة البداية» (same picker, preview and confirmation).
+                WirdStartRow(com.alhusun.khamsa.data.Wird.NEW_MEMO, ws, onRestore = {}) {
+                    val next = ws.ctx?.positions?.get(com.alhusun.khamsa.data.Wird.NEW_MEMO)?.page
+                    nav.navigate("start_point?page=${(next ?: 4) - 1}")
+                }
             }
 
             preview?.let { (tasks, finish) ->
@@ -133,11 +157,13 @@ fun PortionsScreen(nav: NavHostController) {
             }
         }
         if (hasInvalid) Text("صحّح المقادير المعلَّمة بالأحمر قبل الحفظ", Modifier.padding(horizontal = 16.dp), color = hc.missed, style = MaterialTheme.typography.bodyMedium)
+        WirdStartDialogs(p.id, ws, refreshKey = p)
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.alhusun.khamsa.ui.SecondaryButton("خطة الكتاب", { d = d.withBookPortions() }, Modifier.weight(1f))
             com.alhusun.khamsa.ui.PrimaryButton("حفظ", {
-                launch { c.repo.updateProfile(d); c.scheduler.rescheduleAll(); nav.popBackStack() }
-            }, Modifier.weight(1f), enabled = d != p && !hasInvalid)
+                // Only the amounts are saved; starting points may have changed meanwhile (saved on their own).
+                launch { c.repo.updateProfile(c.repo.profile(p.id)!!.withPortionsOf(d)); c.scheduler.rescheduleAll(); nav.popBackStack() }
+            }, Modifier.weight(1f), enabled = p.withPortionsOf(d) != p && !hasInvalid)
         }
     }
 }

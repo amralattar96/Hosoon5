@@ -68,7 +68,7 @@ fun describe(q: QuranData, t: TaskEntity, p: ProfileEntity): List<String> {
         )
         TaskType.FAR_REVIEW -> {
             val head = if (t.extra == PlanEngine.ROTATION) "مراجعة دورية لجزأين من المحفوظ البعيد"
-            else "الأنبوب ${ar(t.extra + 1)} — يوم ${WEEKDAYS_AR[DayOfWeek.of(p.firstTubeDay).plus(t.extra.toLong())]} من كل أسبوع"
+            else "الأنبوب ${ar(t.extra + 1)} — يوم ${WEEKDAYS_AR[DayOfWeek.of(p.firstTubeDay).plus(Math.floorMod(t.extra - p.farTubeShift, 7).toLong())]} من كل أسبوع"
             listOf(head, rangesLabel(q, ranges), "${ar(t.pageCount)} صفحة حدرًا")
         }
         TaskType.NEAR_REVIEW -> listOf(

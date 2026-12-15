@@ -66,6 +66,8 @@ class MigrationTest {
             assertEquals(0, p.startingPoint) // v5 column, default "not set"
             assertEquals(emptyList<Any>(), room.activityLog().all(7)) // v5 table exists
             assertEquals(0, p.weeklyPrepHalves + p.weeklyPrepMinutes + p.nightlyPrepHalves + p.prePrepHalves) // v6: automatic
+            // v7: every per-wird starting point is 0 = continue exactly where the student was.
+            assertEquals(listOf(0, 0, 0, 0, 0, 0), listOf(p.readingShift, p.listeningShift, p.prepOffset, p.farTubeShift, p.farCursorShift, p.nearOffset))
         }
         room.close()
     }
