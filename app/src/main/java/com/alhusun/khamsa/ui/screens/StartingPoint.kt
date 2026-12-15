@@ -105,6 +105,8 @@ fun StartingPointScreen(nav: NavHostController, preset: Int = 0) {
     var preview by remember { mutableStateOf<HusunRepository.StartPointPreview?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    // Per-wird starting points were edited: ask whether to reset them too (null = not asking).
+    var askOverrides by remember { mutableStateOf(false) }
     LaunchedEffect(page) { preview = c.repo.previewStartingPoint(p.id, page) }
     val log by remember(p.id) { c.repo.observeActivity(p.id) }.collectAsState(initial = emptyList())
 
@@ -123,7 +125,7 @@ fun StartingPointScreen(nav: NavHostController, preset: Int = 0) {
             }
             SectionCard {
                 when (by) {
-                    PickBy.PAGE -> PagePicker(page, FIRST_PAGE..QuranData.PAGES) { setPage(it) }
+                    PickBy.PAGE -> PagePicker(page, FIRST_PAGE..QuranData.PAGES, onChange = { setPage(it) })
                     PickBy.JUZ -> JuzPicker(q, page) { setPage(it) }
                     PickBy.SURA -> SuraPicker(q, chosen) { s, a -> setPage(q.pageOf(s, a), s to a) }
                 }
@@ -145,7 +147,33 @@ fun StartingPointScreen(nav: NavHostController, preset: Int = 0) {
         }
     }
 
+    fun save(page: Int, reset: Boolean) {
+        saving = true
+        launch {
+            val r = c.repo.setStartingPoint(p.id, page, resetOverrides = reset)
+            c.scheduler.rescheduleAll()
+            val juz = r.awarded.filter { it.juz > 0 }.map { it.juz }
+            nav.popBackStack()
+            snackbar.showSnackbar(
+                "تم ضبط نقطة البداية عند صفحة ${ar(page)}" +
+                    if (juz.isNotEmpty()) " • مُنحت شارات الأجزاء: ${juz.joinToString("، ") { ar(it) }}" else "",
+            )
+        }
+    }
+
     val pv = preview
+    if (askOverrides && pv != null) AlertDialog(
+        onDismissRequest = { askOverrides = false },
+        containerColor = hc.card,
+        title = { Text("نقاط بداية الأوراد", style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Text("عدّلت من قبل نقطة بداية بعض الأوراد في «تعديل الأوراد». هل تعيدها إلى مواضعها المحسوبة من نقطة البداية الجديدة، أم تبقي تعديلاتك؟")
+        },
+        confirmButton = {
+            TextButton(onClick = { askOverrides = false; save(pv.page, reset = true) }) { Text("إعادة ضبط الأوراد", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = { askOverrides = false; save(pv.page, reset = false) }) { Text("الإبقاء على تعديلاتي") } },
+    )
     if (confirm && pv != null) {
         val (s, a) = chosen ?: (pv.sura to pv.ayah)
         AlertDialog(
@@ -169,17 +197,8 @@ fun StartingPointScreen(nav: NavHostController, preset: Int = 0) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    confirm = false; saving = true
-                    launch {
-                        val r = c.repo.setStartingPoint(p.id, pv.page)
-                        c.scheduler.rescheduleAll()
-                        val juz = r.awarded.filter { it.juz > 0 }.map { it.juz }
-                        nav.popBackStack()
-                        snackbar.showSnackbar(
-                            "تم ضبط نقطة البداية عند صفحة ${ar(pv.page)}" +
-                                if (juz.isNotEmpty()) " • مُنحت شارات الأجزاء: ${juz.joinToString("، ") { ar(it) }}" else "",
-                        )
-                    }
+                    confirm = false
+                    if (c.repo.hasWirdOverrides(p)) askOverrides = true else save(pv.page, reset = false)
                 }) { Text("ابدأ من هنا", fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("إلغاء") } },
@@ -188,10 +207,10 @@ fun StartingPointScreen(nav: NavHostController, preset: Int = 0) {
 }
 
 @Composable
-private fun PagePicker(page: Int, range: IntRange, onChange: (Int) -> Unit) {
+internal fun PagePicker(page: Int, range: IntRange, title: String = "آخر صفحة حفظتها", onChange: (Int) -> Unit) {
     val hc = LocalHusunColors.current
     var text by remember(page) { mutableStateOf(ar(page)) }
-    Text("آخر صفحة حفظتها", style = MaterialTheme.typography.titleMedium)
+    Text(title, style = MaterialTheme.typography.titleMedium)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Slider(
             page.toFloat(), { onChange(it.toInt()) }, valueRange = range.first.toFloat()..range.last.toFloat(), modifier = Modifier.weight(1f),
@@ -221,7 +240,7 @@ private fun JuzPicker(q: QuranData, page: Int, onChange: (Int) -> Unit) {
     }
     VSpace(10.dp)
     val range = maxOf(FIRST_PAGE, q.juzStartPage(juz))..q.juzEndPage(juz)
-    if (range.first < range.last) PagePicker(page.coerceIn(range), range, onChange)
+    if (range.first < range.last) PagePicker(page.coerceIn(range), range, onChange = onChange)
 }
 
 @Composable

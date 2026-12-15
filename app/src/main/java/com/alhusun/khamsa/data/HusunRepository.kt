@@ -837,17 +837,7 @@ class HusunRepository(
     }
 
     /** «الجزء ٧ – صفحة ١٢١ – سورة المائدة» */
-    suspend fun wirdLabel(pos: WirdPosition): String {
-        val q = quran()
-        val page = pos.page ?: return when (pos.wird) {
-            Wird.FAR -> "لا مراجعة بعيد بعد"
-            Wird.NEW_MEMO, Wird.PREP -> "أتممت الحفظ"
-            else -> "—"
-        }
-        val sura = q.sura(q.pageAyahs(page).first().sura).name
-        val head = if (pos.wird == Wird.FAR && pos.tube >= 0) "الأنبوب ${com.alhusun.khamsa.quran.ar(pos.tube + 1)} – " else ""
-        return head + "الجزء ${com.alhusun.khamsa.quran.ar(q.juzOfPage(page))} – صفحة ${com.alhusun.khamsa.quran.ar(page)} – سورة $sura"
-    }
+    suspend fun wirdLabel(pos: WirdPosition): String = wirdPositionLabel(quran(), pos)
 
     private fun hizbLabel(q: QuranData, hizb: Int): String {
         val juz = (hizb + 1) / 2
@@ -864,6 +854,20 @@ enum class Wird(val title: String) {
 
 fun ProfileEntity.withoutWirdOverrides() =
     copy(readingShift = 0, listeningShift = 0, prepOffset = 0, farTubeShift = 0, farCursorShift = 0, nearOffset = 0)
+
+/** «الجزء ٧ – صفحة ١٢١ – سورة المائدة» (far review in the tube phase: «الأنبوب ٢ – …»). */
+fun wirdPositionLabel(q: QuranData, pos: HusunRepository.WirdPosition): String {
+    val page = pos.page ?: return when (pos.wird) {
+        Wird.FAR -> "لا مراجعة بعيد بعد"
+        Wird.NEW_MEMO, Wird.PREP -> "أتممت الحفظ"
+        else -> "—"
+    }
+    val sura = q.sura(q.pageAyahs(page).first().sura).name
+    val head = if (pos.wird == Wird.FAR && pos.tube >= 0) "الأنبوب ${com.alhusun.khamsa.quran.ar(pos.tube + 1)} – " else ""
+    // Reading/listening start at a hizb: its juz (a juz can start mid-page, e.g. juz 7 on page 121).
+    val juz = if (pos.hizb in 1..60) (pos.hizb + 1) / 2 else q.juzOfPage(page)
+    return head + "الجزء ${com.alhusun.khamsa.quran.ar(juz)} – صفحة ${com.alhusun.khamsa.quran.ar(page)} – سورة $sura"
+}
 
 /** Hizb [h] moved by [by] hizbs, wrapping within 1..60. */
 fun shiftHizb(h: Int, by: Int) = Math.floorMod(h - 1 + by, 60) + 1

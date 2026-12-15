@@ -25,10 +25,13 @@ example in the book (pages 5, 21, 27, 61, 62, 81 — see `PlanEngineTest`). Afte
 (15 juz), the book gives no further rule; the app keeps 40 pages/day of far review by rotating through all far
 pages.
 
-## Features (v1.3.0)
+## Features (v1.4.0)
 
 - Opens directly on today's plan (no intro); defaults: Madinah Mushaf, Sheikh Al-Minshawi
 - **تعديل الأوراد** (More): editable daily portion for each fortress; plan, timers and finish date follow
+  and a «نقطة البداية» per wird (reading/listening by juz + hizb, preparation and near review by page, far review
+  by juz of the memorized pages; new memorization = the global starting point). Stored as offsets from the
+  progress-derived position (DB v7, all 0 after upgrade), with confirmation, warnings and «استعادة الموضع الحالي»
 - **الجدول**: interactive table — tick/untick tasks for today and earlier days; weekly/monthly/juz plans
 - **مصحف التفسير الموضوعي الملون**: Madinah pages with each thematic segment (836 segments, all 6236 verses,
   `assets/quran/themes.json`, built from QSAC CC BY 4.0 by `tools/themes/`) tinted in one of 8 pastel colours
@@ -51,7 +54,7 @@ pages.
 - **Green & gold design**: green #0D4834, gold #C9A24A, cream #F9F8F3, a tint per fortress, a night mode;
   Cairo font (SIL Open Font License, `res/font/cairo_*.ttf`) for the interface, KFGQPC Hafs for the Quran text;
   rounded cards, capsule chips, a floating bottom bar with a raised «الجدول» tab
-- Database migrations v1→v6 keep all existing progress (tested on a real v1 database)
+- Database migrations v1→v7 keep all existing progress (tested on a real v1 database)
 
 ## Quran data
 
